@@ -1,0 +1,188 @@
+package com.axonix.app.ui.home
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.axonix.app.ui.theme.AxonixColors
+
+@Composable
+fun AxonixHomeScreen() {
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AxonixColors.Background)
+            .safeDrawingPadding(),
+    ) {
+        val compact = maxHeight < 400.dp
+        val outerPadding = if (compact) 10.dp else 16.dp
+        val panelSpacing = if (compact) 8.dp else 12.dp
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(
+                        start = outerPadding,
+                        end = outerPadding,
+                        top = if (compact) 8.dp else 14.dp,
+                        bottom = if (compact) 8.dp else 12.dp,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(panelSpacing),
+            ) {
+                LeftPanel(
+                    modifier = Modifier
+                        .weight(0.22f)
+                        .fillMaxHeight(),
+                    compact = compact,
+                )
+                CenterPanel(
+                    modifier = Modifier
+                        .weight(0.48f)
+                        .fillMaxHeight(),
+                    compact = compact,
+                )
+                RightPanel(
+                    modifier = Modifier
+                        .weight(0.30f)
+                        .fillMaxHeight(),
+                    compact = compact,
+                )
+            }
+            AxonixBottomBar(compact = compact)
+        }
+    }
+}
+
+/** Fixed bottom bar with exactly three actions: Start Game, Account and Settings. */
+@Composable
+private fun AxonixBottomBar(compact: Boolean) {
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(AxonixColors.Background),
+    ) {
+        HorizontalDivider(thickness = 1.dp, color = AxonixColors.Border)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    horizontal = if (compact) 12.dp else 16.dp,
+                    vertical = if (compact) 6.dp else 8.dp,
+                ),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            BottomBarAction(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.PlayArrow,
+                label = "Start Game",
+                backgroundColor = AxonixColors.Orange,
+                emphasized = true,
+                compact = compact,
+                onClick = { showToast(context, "Start Game clicked") },
+            )
+            BottomBarAction(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.Person,
+                label = "Account",
+                backgroundColor = AxonixColors.CardSecondary,
+                emphasized = false,
+                compact = compact,
+                onClick = { showToast(context, "Account clicked") },
+            )
+            BottomBarAction(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.Settings,
+                label = "Settings",
+                backgroundColor = AxonixColors.CardSecondary,
+                emphasized = false,
+                compact = compact,
+                onClick = { showToast(context, "Settings clicked") },
+            )
+        }
+    }
+}
+
+@Composable
+private fun BottomBarAction(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    label: String,
+    backgroundColor: Color,
+    emphasized: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = modifier
+            .height(if (compact) 40.dp else 48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(backgroundColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = AxonixColors.TextPrimary,
+            modifier = Modifier.size(
+                when {
+                    emphasized && compact -> 20.dp
+                    emphasized -> 24.dp
+                    compact -> 18.dp
+                    else -> 20.dp
+                },
+            ),
+        )
+        Spacer(Modifier.width(if (compact) 6.dp else 8.dp))
+        Text(
+            text = label,
+            color = AxonixColors.TextPrimary,
+            fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
+            fontSize = when {
+                emphasized && compact -> 13.sp
+                emphasized -> 15.sp
+                compact -> 12.sp
+                else -> 13.sp
+            },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
