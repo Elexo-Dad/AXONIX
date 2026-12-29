@@ -95,6 +95,7 @@ fun AxonixApp() {
             onOpenFeature = openFeature,
             onOpenAddGame = { go(AxonixScreen.ADD_GAME) },
             onSelectGame = viewModel::selectGame,
+            onClearRecent = viewModel::clearRecent,
             onStartGame = {
                 if (state.selectedPackage == null) {
                     go(AxonixScreen.ADD_GAME)
@@ -102,7 +103,6 @@ fun AxonixApp() {
                     viewModel.startSelectedGame()
                 }
             },
-            onLaunchGame = viewModel::launchGame,
             onSearchChange = viewModel::setSearchQuery,
         )
 
