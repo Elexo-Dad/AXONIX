@@ -36,6 +36,7 @@ data class AxonixUiState(
     val usageAccessGranted: Boolean = false,
     val notificationGranted: Boolean = false,
     val shizukuConnected: Boolean = false,
+    val onboardingCompleted: Boolean = false,
 ) {
     val selectedGame: GameEntry?
         get() = games.firstOrNull { it.packageName == selectedPackage }
@@ -83,6 +84,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             usageAccessGranted = state.usageAccessGranted,
             notificationGranted = state.notificationGranted,
             shizukuConnected = state.shizukuConnected,
+            onboardingCompleted = repo.onboardingCompleted,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AxonixUiState())
 
@@ -220,6 +222,10 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearRecent() {
         repository.clearRecent()
+    }
+
+    fun completeOnboarding() {
+        repository.completeOnboarding()
     }
 
     private fun launchGame(packageName: String) {
