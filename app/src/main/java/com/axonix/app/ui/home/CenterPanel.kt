@@ -1,27 +1,27 @@
 package com.axonix.app.ui.home
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerDefaults
+import androidx.compose.foundation.pager.PagerSnapDistance
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -32,34 +32,34 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.axonix.app.data.GameEntry
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.theme.AxonixColors
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 // Circular indexing helpers. They never return an invalid index for a non-empty list.
 internal fun circularIndex(index: Int, count: Int): Int {
@@ -246,6 +246,13 @@ private fun GameLibraryCard(
                 }
 
                 else -> {
+                    // Keep the selected game inside the displayed list so the border, the name
+                    // and the Start Game action all point at the same game.
+                    LaunchedEffect(visibleGames, selectedPackage) {
+                        if (visibleGames.none { it.packageName == selectedPackage }) {
+                            onSelectGame(visibleGames.first().packageName)
+                        }
+                    }
                     val selectedIndex = visibleGames
                         .indexOfFirst { it.packageName == selectedPackage }
                         .let { if (it >= 0) it else 0 }
@@ -318,10 +325,10 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
 /**
  * Infinite horizontal game carousel.
  *
- * The selected game lives in the repository. This composable keeps one local visual position
- * in index units. Swipes and external selections (for example a tap in Recent) animate that
- * position along a circular path. Icons are placed relative to the position, so they move
- * underneath the fixed orange outline at the center of the icon area.
+ * HorizontalPager holds a large virtual page range. Each page maps to a game by
+ * [circularIndex], so the list is never duplicated and the loop has no reset or jump.
+ * The settled page is the only index that drives selection: the selection outline is drawn
+ * on the settled card itself, and the name below is read from that same card.
  */
 @Composable
 private fun GameCarousel(
@@ -330,177 +337,183 @@ private fun GameCarousel(
     onSelectIndex: (Int) -> Unit,
     compact: Boolean,
 ) {
+    if (games.isEmpty()) return
+    val safeSelected = selectedIndex.coerceIn(0, games.lastIndex)
+    // A new list (add, remove, search) starts a fresh pager at the selected game.
+    key(games) {
+        GameCarouselPager(
+            games = games,
+            selectedIndex = safeSelected,
+            onSelectIndex = onSelectIndex,
+            compact = compact,
+        )
+    }
+}
+
+private const val AUTO_SCROLL_INTERVAL_MS = 3200L
+
+@Composable
+private fun GameCarouselPager(
+    games: List<GameEntry>,
+    selectedIndex: Int,
+    onSelectIndex: (Int) -> Unit,
+    compact: Boolean,
+) {
     val count = games.size
-    if (count == 0) return
-    val safeSelected = selectedIndex.coerceIn(0, count - 1)
     val nameBlock = if (compact) 16.dp else 20.dp
+    val scope = rememberCoroutineScope()
+    val latestSelectedState = rememberUpdatedState(selectedIndex)
+    val latestSelectState = rememberUpdatedState(onSelectIndex)
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds(),
     ) {
-        val density = LocalDensity.current
-        val widthPx = constraints.maxWidth.toFloat()
-        val itemStepPx = widthPx * 0.255f
+        val itemStep = maxWidth * 0.255f
         val iconAreaHeight = (maxHeight - nameBlock).coerceAtLeast(32.dp)
         val selectedSize = minOf(maxWidth * 0.20f, iconAreaHeight - 4.dp).coerceAtLeast(32.dp)
-        val neighborSize = selectedSize * 0.76f
-        val outerSize = selectedSize * 0.62f
         val nameMaxWidth = maxWidth * 0.42f
-        val flingThresholdPx = with(density) { 380.dp.toPx() }
 
-        // Unbounded visual position in index units. Whole values mean "settled".
-        var position by remember { mutableFloatStateOf(safeSelected.toFloat()) }
-        var motionJob by remember { mutableStateOf<Job?>(null) }
-        var dragStartPosition by remember { mutableFloatStateOf(safeSelected.toFloat()) }
-        val scope = rememberCoroutineScope()
+        // Start in the middle of the virtual range, aligned to the selected game.
+        val initialPage = remember {
+            if (count == 1) {
+                0
+            } else {
+                val middle = Int.MAX_VALUE / 2
+                val aligned = middle - circularIndex(middle, count)
+                aligned + circularIndex(latestSelectedState.value, count)
+            }
+        }
+        val pagerState = rememberPagerState(
+            initialPage = initialPage,
+            pageCount = { if (count == 1) 1 else Int.MAX_VALUE },
+        )
 
-        val latestCountState = rememberUpdatedState(count)
-        val latestSelectState = rememberUpdatedState(onSelectIndex)
-        val latestStepState = rememberUpdatedState(itemStepPx)
-
-        // A new displayed list (add, remove, search) resets the visual position.
-        LaunchedEffect(games) {
-            motionJob?.cancel()
-            motionJob = null
-            position = safeSelected.toFloat()
-            dragStartPosition = position
+        // Pause automatic scrolling while the user touches the carousel and in the background.
+        var userInteracting by remember { mutableStateOf(false) }
+        val lifecycleOwner = LocalLifecycleOwner.current
+        var resumed by remember {
+            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+        }
+        LifecycleResumeEffect(Unit) {
+            resumed = true
+            onPauseOrDispose { resumed = false }
         }
 
-        // External selection changes animate along the shortest circular path.
-        LaunchedEffect(safeSelected, count) {
-            val shown = circularIndex(position.roundToInt(), count)
-            if (shown == safeSelected) return@LaunchedEffect
-            val delta = circularDelta(shown, safeSelected, count)
+        LaunchedEffect(pagerState) {
+            pagerState.interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is DragInteraction.Start -> userInteracting = true
+                    is DragInteraction.Stop, is DragInteraction.Cancel -> userInteracting = false
+                }
+            }
+        }
+
+        // The settled page is the source of truth. Push it to the repository once it settles.
+        LaunchedEffect(pagerState, count) {
+            snapshotFlow { pagerState.settledPage }
+                .distinctUntilChanged()
+                .collect { page ->
+                    val gameIndex = circularIndex(page, count)
+                    if (gameIndex != latestSelectedState.value) {
+                        latestSelectState.value(gameIndex)
+                    }
+                }
+        }
+
+        // An external selection (for example a tap in Recent) moves along the shortest path.
+        LaunchedEffect(pagerState, count, selectedIndex) {
+            val targetIndex = circularIndex(selectedIndex, count)
+            val shownIndex = circularIndex(pagerState.settledPage, count)
+            if (targetIndex == shownIndex) return@LaunchedEffect
+            if (pagerState.isScrollInProgress) return@LaunchedEffect
+            val delta = circularDelta(shownIndex, targetIndex, count)
             if (delta == 0) return@LaunchedEffect
-            val target = position.roundToInt() + delta
-            val start = position
-            motionJob?.cancel()
-            motionJob = scope.launch {
-                animate(
-                    initialValue = start,
-                    targetValue = target.toFloat(),
-                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                ) { value, _ -> position = value }
-                position = target.toFloat()
+            pagerState.animateScrollToPage(pagerState.settledPage + delta)
+        }
+
+        // One auto-scroll loop only. It waits for each animation to finish before the next delay.
+        LaunchedEffect(pagerState, count) {
+            if (count <= 1) return@LaunchedEffect
+            while (true) {
+                delay(AUTO_SCROLL_INTERVAL_MS)
+                if (!resumed || userInteracting || pagerState.isScrollInProgress) continue
+                pagerState.animateScrollToPage(pagerState.currentPage + 1)
             }
         }
 
-        val dragState = rememberDraggableState { delta ->
-            if (latestCountState.value > 1) {
-                position -= delta / latestStepState.value
-            }
-        }
-
-        Box(
+        HorizontalPager(
+            state = pagerState,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(iconAreaHeight)
-                .align(Alignment.TopCenter)
-                .clipToBounds()
-                .then(
-                    if (count > 1) {
-                        Modifier.draggable(
-                            state = dragState,
-                            orientation = Orientation.Horizontal,
-                            onDragStarted = {
-                                motionJob?.cancel()
-                                dragStartPosition = position
-                            },
-                            onDragStopped = { velocity ->
-                                val step = latestStepState.value
-                                if (latestCountState.value > 1 && step > 0f) {
-                                    val n = latestCountState.value
-                                    val flingShift = (-velocity / step) * 0.12f
-                                    val startNearest = dragStartPosition.roundToInt()
-                                    val displacement = position - dragStartPosition
-                                    var target = (position + flingShift).roundToInt()
-                                    if (target == startNearest) {
-                                        target = when {
-                                            displacement > 0.2f || velocity < -flingThresholdPx -> startNearest + 1
-                                            displacement < -0.2f || velocity > flingThresholdPx -> startNearest - 1
-                                            else -> target
-                                        }
-                                    }
-                                    val normalizedTarget = circularIndex(target, n)
-                                    motionJob?.cancel()
-                                    motionJob = scope.launch {
-                                        animate(
-                                            initialValue = position,
-                                            targetValue = target.toFloat(),
-                                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                                        ) { value, _ -> position = value }
-                                        position = target.toFloat()
-                                        latestSelectState.value(normalizedTarget)
-                                    }
-                                }
+                .align(Alignment.TopCenter),
+            pageSize = PageSize.Fixed(itemStep),
+            contentPadding = PaddingValues(horizontal = (maxWidth - itemStep) / 2),
+            pageSpacing = 0.dp,
+            beyondViewportPageCount = 3,
+            userScrollEnabled = count > 1,
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                pagerSnapDistance = PagerSnapDistance.atMost(1),
+            ),
+        ) { page ->
+            val game = games[circularIndex(page, count)]
+            val isSelected = page == pagerState.settledPage
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(selectedSize)
+                        .graphicsLayer {
+                            val distance = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                            val scale = when {
+                                distance <= 1f -> 1f - 0.24f * distance
+                                distance <= 2f -> 0.76f - 0.14f * (distance - 1f)
+                                else -> 0.62f
+                            }
+                            scaleX = scale
+                            scaleY = scale
+                            alpha = when {
+                                distance <= 1f -> 1f - 0.4f * distance
+                                distance <= 2f -> 0.6f - 0.3f * (distance - 1f)
+                                else -> 0.3f
+                            }
+                        }
+                        .clip(RoundedCornerShape(selectedSize * 0.26f))
+                        .background(if (isSelected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(
+                                    width = 2.dp,
+                                    color = AxonixColors.Orange,
+                                    shape = RoundedCornerShape(selectedSize * 0.26f),
+                                )
+                            } else {
+                                Modifier
                             },
                         )
-                    } else {
-                        Modifier
-                    },
-                ),
-        ) {
-            val centerIndex = position.roundToInt()
-            val frac = position - centerIndex
-            val slots = if (count == 1) listOf(0) else (-3..3).toList()
-
-            slots.forEach { slot ->
-                key(slot) {
-                    val gameIndex = circularIndex(centerIndex + slot, count)
-                    val game = games[gameIndex]
-                    val distance = abs(slot - frac)
-                    val iconSize = when {
-                        distance <= 1f -> lerp(selectedSize, neighborSize, distance)
-                        distance <= 2f -> lerp(neighborSize, outerSize, distance - 1f)
-                        else -> outerSize
-                    }
-                    val alpha = when {
-                        distance <= 1f -> 1f - 0.4f * distance
-                        distance <= 2f -> 0.6f - 0.3f * (distance - 1f)
-                        else -> 0.3f
-                    }
-                    val isCenter = distance < 0.5f
-                    val x = (slot - frac) * itemStepPx
-                    Box(
+                        .clickable(enabled = count > 1 && !isSelected) {
+                            scope.launch { pagerState.animateScrollToPage(page) }
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(
+                        packageName = game.packageName,
+                        contentDescription = game.name,
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .offset { IntOffset(x.roundToInt(), 0) }
-                            .alpha(alpha)
-                            .size(iconSize)
-                            .clip(RoundedCornerShape(iconSize * 0.26f))
-                            .background(if (isCenter) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
-                            .clickable(enabled = gameIndex != circularIndex(centerIndex, count)) {
-                                latestSelectState.value(gameIndex)
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        AppIcon(
-                            packageName = game.packageName,
-                            contentDescription = game.name,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(iconSize * 0.14f),
-                        )
-                    }
+                            .fillMaxSize()
+                            .padding(selectedSize * 0.14f),
+                    )
                 }
             }
-
-            // Fixed selection outline. It never moves; icons pass underneath it.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(selectedSize)
-                    .border(
-                        width = 2.dp,
-                        color = AxonixColors.Orange,
-                        shape = RoundedCornerShape(selectedSize * 0.26f),
-                    ),
-            )
         }
 
-        val selectedName = games[circularIndex(position.roundToInt(), count)].name
+        // The name and the outline both come from the same settled card.
+        val selectedName = games[circularIndex(pagerState.settledPage, count)].name
         Text(
             text = selectedName,
             color = AxonixColors.Orange,
