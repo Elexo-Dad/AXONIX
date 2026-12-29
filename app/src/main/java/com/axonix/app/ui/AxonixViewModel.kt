@@ -71,6 +71,15 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     private val local = MutableStateFlow(LocalState())
 
+    // The repository is loaded synchronously, so the first frame already has the real
+    // onboarding state. This prevents the Permission Setup screen from flashing on launch.
+    private val initialUiState = AxonixUiState(
+        games = repository.state.value.games,
+        selectedPackage = repository.state.value.selectedPackage,
+        recent = repository.state.value.recent,
+        onboardingCompleted = repository.state.value.onboardingCompleted,
+    )
+
     val uiState: StateFlow<AxonixUiState> = combine(repository.state, local) { repo, state ->
         AxonixUiState(
             games = repo.games,
@@ -86,7 +95,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             shizukuConnected = state.shizukuConnected,
             onboardingCompleted = repo.onboardingCompleted,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AxonixUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialUiState)
 
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
     val messages: SharedFlow<String> = _messages.asSharedFlow()

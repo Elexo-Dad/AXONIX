@@ -3,7 +3,6 @@ package com.axonix.app.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,11 +31,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,15 +45,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.axonix.app.data.GameEntry
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.theme.AxonixColors
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -350,8 +343,6 @@ private fun GameCarousel(
     }
 }
 
-private const val AUTO_SCROLL_INTERVAL_MS = 3200L
-
 @Composable
 private fun GameCarouselPager(
     games: List<GameEntry>,
@@ -390,26 +381,6 @@ private fun GameCarouselPager(
             pageCount = { if (count == 1) 1 else Int.MAX_VALUE },
         )
 
-        // Pause automatic scrolling while the user touches the carousel and in the background.
-        var userInteracting by remember { mutableStateOf(false) }
-        val lifecycleOwner = LocalLifecycleOwner.current
-        var resumed by remember {
-            mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
-        }
-        LifecycleResumeEffect(Unit) {
-            resumed = true
-            onPauseOrDispose { resumed = false }
-        }
-
-        LaunchedEffect(pagerState) {
-            pagerState.interactionSource.interactions.collect { interaction ->
-                when (interaction) {
-                    is DragInteraction.Start -> userInteracting = true
-                    is DragInteraction.Stop, is DragInteraction.Cancel -> userInteracting = false
-                }
-            }
-        }
-
         // The settled page is the source of truth. Push it to the repository once it settles.
         LaunchedEffect(pagerState, count) {
             snapshotFlow { pagerState.settledPage }
@@ -433,16 +404,7 @@ private fun GameCarouselPager(
             pagerState.animateScrollToPage(pagerState.settledPage + delta)
         }
 
-        // One auto-scroll loop only. It waits for each animation to finish before the next delay.
-        LaunchedEffect(pagerState, count) {
-            if (count <= 1) return@LaunchedEffect
-            while (true) {
-                delay(AUTO_SCROLL_INTERVAL_MS)
-                if (!resumed || userInteracting || pagerState.isScrollInProgress) continue
-                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-            }
-        }
-
+        // The carousel is fully manual: it never moves unless the user swipes or taps.
         HorizontalPager(
             state = pagerState,
             modifier = Modifier

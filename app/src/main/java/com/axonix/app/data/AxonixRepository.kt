@@ -51,6 +51,11 @@ class AxonixRepository private constructor(context: Context) {
     @Volatile
     private var loaded = false
 
+    // Load persisted data immediately so the first UI frame shows the real state.
+    init {
+        load()
+    }
+
     @Synchronized
     fun load() {
         if (loaded) return
@@ -153,7 +158,13 @@ class AxonixRepository private constructor(context: Context) {
         load()
         if (_state.value.onboardingCompleted) return
         _state.update { it.copy(onboardingCompleted = true) }
-        persist()
+        // Write immediately so the first-launch flag survives an instant app kill.
+        // The dedicated key is not touched by persist(), so no async write can overwrite it.
+        try {
+            prefs.edit().putBoolean(KEY_ONBOARDING, true).commit()
+        } catch (_: Throwable) {
+            // A persistence failure must never crash the app.
+        }
     }
 
     fun setSessionActive(active: Boolean) {
@@ -168,7 +179,6 @@ class AxonixRepository private constructor(context: Context) {
                     val editor = prefs.edit()
                     editor.putString(KEY_GAMES, gamesToJson(snapshot.games))
                     editor.putString(KEY_RECENT, recentToJson(snapshot.recent))
-                    editor.putBoolean(KEY_ONBOARDING, snapshot.onboardingCompleted)
                     if (snapshot.selectedPackage != null) {
                         editor.putString(KEY_SELECTED, snapshot.selectedPackage)
                     } else {
