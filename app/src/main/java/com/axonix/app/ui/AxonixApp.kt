@@ -23,6 +23,7 @@ import com.axonix.app.ui.screens.FeatureScreen
 import com.axonix.app.ui.screens.GameInfoScreen
 import com.axonix.app.ui.screens.MyGamesScreen
 import com.axonix.app.ui.screens.NotificationsScreen
+import com.axonix.app.ui.screens.PermissionOnboardingScreen
 import com.axonix.app.ui.screens.SettingsScreen
 import com.axonix.app.ui.screens.ToolsScreen
 
@@ -86,6 +87,14 @@ fun AxonixApp() {
 
     BackHandler(enabled = screen != AxonixScreen.HOME) {
         goBack()
+    }
+
+    if (!state.onboardingCompleted) {
+        PermissionOnboardingScreen(
+            viewModel = viewModel,
+            onContinue = { },
+        )
+        return
     }
 
     when (screen) {
