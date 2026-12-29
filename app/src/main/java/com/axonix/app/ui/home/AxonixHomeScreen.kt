@@ -29,15 +29,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.axonix.app.ui.AxonixScreen
+import com.axonix.app.ui.AxonixUiState
+import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.theme.AxonixColors
 
 @Composable
-fun AxonixHomeScreen() {
+fun AxonixHomeScreen(
+    state: AxonixUiState,
+    onNavigate: (AxonixScreen) -> Unit,
+    onOpenFeature: (ToolFeature) -> Unit,
+    onOpenAddGame: () -> Unit,
+    onSelectGame: (String) -> Unit,
+    onStartGame: () -> Unit,
+    onLaunchGame: (String) -> Unit,
+    onSearchChange: (String) -> Unit,
+) {
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -66,30 +77,56 @@ fun AxonixHomeScreen() {
                         .weight(0.22f)
                         .fillMaxHeight(),
                     compact = compact,
+                    searchQuery = state.searchQuery,
+                    onSearchChange = onSearchChange,
+                    onHome = { onNavigate(AxonixScreen.HOME) },
+                    onOpenMyGames = { onNavigate(AxonixScreen.MY_GAMES) },
+                    onOpenMacro = { onOpenFeature(ToolFeature.MACRO) },
+                    onOpenTools = { onNavigate(AxonixScreen.TOOLS) },
+                    onOpenDownloads = { onNavigate(AxonixScreen.DOWNLOADS) },
+                    onOpenAccount = { onNavigate(AxonixScreen.ACCOUNT) },
                 )
                 CenterPanel(
                     modifier = Modifier
                         .weight(0.48f)
                         .fillMaxHeight(),
                     compact = compact,
+                    state = state,
+                    onOpenAddGame = onOpenAddGame,
+                    onOpenMyGames = { onNavigate(AxonixScreen.MY_GAMES) },
+                    onSelectGame = onSelectGame,
+                    onOpenFeature = onOpenFeature,
                 )
                 RightPanel(
                     modifier = Modifier
                         .weight(0.30f)
                         .fillMaxHeight(),
                     compact = compact,
+                    state = state,
+                    onOpenNotifications = { onNavigate(AxonixScreen.NOTIFICATIONS) },
+                    onOpenSettings = { onNavigate(AxonixScreen.SETTINGS) },
+                    onOpenFeature = onOpenFeature,
+                    onLaunchGame = onLaunchGame,
                 )
             }
-            AxonixBottomBar(compact = compact)
+            AxonixBottomBar(
+                compact = compact,
+                onStartGame = onStartGame,
+                onOpenAccount = { onNavigate(AxonixScreen.ACCOUNT) },
+                onOpenSettings = { onNavigate(AxonixScreen.SETTINGS) },
+            )
         }
     }
 }
 
 /** Fixed bottom bar with exactly three actions: Start Game, Account and Settings. */
 @Composable
-private fun AxonixBottomBar(compact: Boolean) {
-    val context = LocalContext.current
-
+private fun AxonixBottomBar(
+    compact: Boolean,
+    onStartGame: () -> Unit,
+    onOpenAccount: () -> Unit,
+    onOpenSettings: () -> Unit,
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -113,7 +150,7 @@ private fun AxonixBottomBar(compact: Boolean) {
                 backgroundColor = AxonixColors.Orange,
                 emphasized = true,
                 compact = compact,
-                onClick = { showToast(context, "Start Game clicked") },
+                onClick = onStartGame,
             )
             BottomBarAction(
                 modifier = Modifier.weight(1f),
@@ -122,7 +159,7 @@ private fun AxonixBottomBar(compact: Boolean) {
                 backgroundColor = AxonixColors.CardSecondary,
                 emphasized = false,
                 compact = compact,
-                onClick = { showToast(context, "Account clicked") },
+                onClick = onOpenAccount,
             )
             BottomBarAction(
                 modifier = Modifier.weight(1f),
@@ -131,7 +168,7 @@ private fun AxonixBottomBar(compact: Boolean) {
                 backgroundColor = AxonixColors.CardSecondary,
                 emphasized = false,
                 compact = compact,
-                onClick = { showToast(context, "Settings clicked") },
+                onClick = onOpenSettings,
             )
         }
     }

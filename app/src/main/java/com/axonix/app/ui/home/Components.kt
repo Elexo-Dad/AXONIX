@@ -1,7 +1,5 @@
 package com.axonix.app.ui.home
 
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -21,11 +19,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.axonix.app.ui.theme.AxonixColors
-
-/** Shows the feedback Toast used by all UI placeholders in this phase. */
-fun showToast(context: Context, message: String) {
-    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-}
 
 /** Standard dark card with rounded corners and consistent inner padding. */
 @Composable
