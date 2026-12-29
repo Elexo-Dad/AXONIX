@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,22 +14,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.data.GameEntry
@@ -54,30 +65,41 @@ fun RightPanel(
     onOpenNotifications: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenFeature: (ToolFeature) -> Unit,
-    onLaunchGame: (String) -> Unit,
+    onSelectGame: (String) -> Unit,
+    onClearRecent: () -> Unit,
 ) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
-    ) {
-        TopActionButtons(
-            compact = compact,
-            onOpenNotifications = onOpenNotifications,
-            onOpenSettings = onOpenSettings,
+    BoxWithConstraints(modifier = modifier) {
+        val spacing = if (compact) 8.dp else 12.dp
+        // Recent keeps a bounded height, so Game Tools always keeps its space.
+        val recentHeight = (maxHeight * 0.30f).coerceIn(
+            if (compact) 88.dp else 100.dp,
+            if (compact) 140.dp else 172.dp,
         )
-        GameToolsPanel(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            compact = compact,
-            onOpenFeature = onOpenFeature,
-        )
-        RecentActivityPanel(
-            compact = compact,
-            recent = state.recent,
-            games = state.games,
-            onLaunchGame = onLaunchGame,
-        )
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+        ) {
+            TopActionButtons(
+                compact = compact,
+                onOpenNotifications = onOpenNotifications,
+                onOpenSettings = onOpenSettings,
+            )
+            GameToolsPanel(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                compact = compact,
+                onOpenFeature = onOpenFeature,
+            )
+            RecentActivityPanel(
+                compact = compact,
+                height = recentHeight,
+                recent = state.recent,
+                games = state.games,
+                onSelectGame = onSelectGame,
+                onClearRecent = onClearRecent,
+            )
+        }
     }
 }
 
@@ -198,9 +220,11 @@ private fun ToolButton(
 @Composable
 private fun RecentActivityPanel(
     compact: Boolean,
+    height: Dp,
     recent: List<RecentEntry>,
     games: List<GameEntry>,
-    onLaunchGame: (String) -> Unit,
+    onSelectGame: (String) -> Unit,
+    onClearRecent: () -> Unit,
 ) {
     val now by produceState(initialValue = System.currentTimeMillis()) {
         while (true) {
@@ -214,22 +238,86 @@ private fun RecentActivityPanel(
             labels[entry.packageName]?.let { label ->
                 RecentDisplay(entry.packageName, label, entry.lastUsedAt)
             }
-        }.take(2)
+        }.sortedByDescending { it.lastUsedAt }
+    }
+    var showClearDialog by remember { mutableStateOf(false) }
+
+    if (showClearDialog) {
+        AlertDialog(
+            onDismissRequest = { showClearDialog = false },
+            containerColor = AxonixColors.CardSecondary,
+            titleContentColor = AxonixColors.TextPrimary,
+            textContentColor = AxonixColors.TextSecondary,
+            title = {
+                Text(
+                    text = "Clear recent history?",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                )
+            },
+            text = {
+                Text(
+                    text = "All recent game entries will be deleted. This cannot be undone.",
+                    fontSize = 12.sp,
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showClearDialog = false
+                        onClearRecent()
+                    },
+                ) {
+                    Text(
+                        text = "Clear",
+                        color = AxonixColors.Orange,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp,
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showClearDialog = false }) {
+                    Text(
+                        text = "Cancel",
+                        color = AxonixColors.TextSecondary,
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 12.sp,
+                    )
+                }
+            },
+        )
     }
 
     PanelCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height),
         cornerRadius = 16.dp,
         contentPadding = if (compact) 10.dp else 12.dp,
     ) {
-        Text(
-            text = "Recent",
-            color = AxonixColors.TextPrimary,
-            fontWeight = FontWeight.Bold,
-            fontSize = if (compact) 14.sp else 15.sp,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Recent",
+                color = AxonixColors.TextPrimary,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 14.sp else 15.sp,
+                maxLines = 1,
+                modifier = Modifier.weight(1f),
+            )
+            CircleIconButton(
+                icon = Icons.Outlined.DeleteOutline,
+                contentDescription = "Clear recent history",
+                onClick = { if (items.isNotEmpty()) showClearDialog = true },
+                size = if (compact) 26.dp else 30.dp,
+                iconSize = if (compact) 14.dp else 16.dp,
+                modifier = Modifier.alpha(if (items.isNotEmpty()) 1f else 0.4f),
+            )
+        }
+        Spacer(Modifier.height(if (compact) 5.dp else 8.dp))
         if (items.isEmpty()) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -267,16 +355,25 @@ private fun RecentActivityPanel(
                 }
             }
         } else {
-            items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                items.forEachIndexed { index, item ->
+                    key(item.packageName) {
+                        if (index > 0) {
+                            Spacer(Modifier.height(if (compact) 6.dp else 8.dp))
+                        }
+                        RecentGameEntry(
+                            item = item,
+                            now = now,
+                            compact = compact,
+                            onClick = { onSelectGame(item.packageName) },
+                        )
+                    }
                 }
-                RecentGameEntry(
-                    item = item,
-                    now = now,
-                    compact = compact,
-                    onClick = { onLaunchGame(item.packageName) },
-                )
             }
         }
     }
