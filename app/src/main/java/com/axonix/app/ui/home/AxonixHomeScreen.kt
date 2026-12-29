@@ -45,8 +45,8 @@ fun AxonixHomeScreen(
     onOpenFeature: (ToolFeature) -> Unit,
     onOpenAddGame: () -> Unit,
     onSelectGame: (String) -> Unit,
+    onClearRecent: () -> Unit,
     onStartGame: () -> Unit,
-    onLaunchGame: (String) -> Unit,
     onSearchChange: (String) -> Unit,
 ) {
     BoxWithConstraints(
@@ -106,7 +106,8 @@ fun AxonixHomeScreen(
                     onOpenNotifications = { onNavigate(AxonixScreen.NOTIFICATIONS) },
                     onOpenSettings = { onNavigate(AxonixScreen.SETTINGS) },
                     onOpenFeature = onOpenFeature,
-                    onLaunchGame = onLaunchGame,
+                    onSelectGame = onSelectGame,
+                    onClearRecent = onClearRecent,
                 )
             }
             AxonixBottomBar(
