@@ -139,6 +139,13 @@ class AxonixRepository private constructor(context: Context) {
         if (changed) persist()
     }
 
+    fun clearRecent() {
+        load()
+        if (_state.value.recent.isEmpty()) return
+        _state.update { it.copy(recent = emptyList()) }
+        persist()
+    }
+
     fun setSessionActive(active: Boolean) {
         _state.update { it.copy(sessionActive = active) }
     }
