@@ -205,8 +205,12 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         repository.selectGame(packageName)
     }
 
+    /** Single entry point for launching a game. Only the Start Game button calls this. */
     fun startSelectedGame() {
-        val selected = uiState.value.selectedPackage
+        val repo = repository.state.value
+        val selected = repo.games
+            .firstOrNull { it.packageName == repo.selectedPackage }
+            ?.packageName
         if (selected == null) {
             emitMessage("Add a game first.")
             return
@@ -214,7 +218,11 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         launchGame(selected)
     }
 
-    fun launchGame(packageName: String) {
+    fun clearRecent() {
+        repository.clearRecent()
+    }
+
+    private fun launchGame(packageName: String) {
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 if (!PackageManagerHelper.isInstalled(appContext, packageName)) {
