@@ -6,7 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.axonix.app.ui.home.AxonixHomeScreen
+import com.axonix.app.ui.AxonixApp
 import com.axonix.app.ui.theme.AxonixTheme
 
 class MainActivity : ComponentActivity() {
@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AxonixTheme {
-                AxonixHomeScreen()
+                AxonixApp()
             }
         }
     }
