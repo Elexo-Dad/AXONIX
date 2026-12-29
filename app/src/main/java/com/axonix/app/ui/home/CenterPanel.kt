@@ -1,5 +1,6 @@
 package com.axonix.app.ui.home
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -28,9 +29,13 @@ import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -44,12 +49,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.data.GameEntry
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.theme.AxonixColors
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -67,6 +75,13 @@ internal fun circularNextIndex(currentIndex: Int, gameCount: Int): Int {
 internal fun circularPreviousIndex(currentIndex: Int, gameCount: Int): Int {
     if (gameCount <= 0) return 0
     return (currentIndex - 1 + gameCount) % gameCount
+}
+
+// Shortest signed circular distance from one index to another.
+internal fun circularDelta(fromIndex: Int, toIndex: Int, count: Int): Int {
+    if (count <= 0) return 0
+    val forward = ((toIndex - fromIndex) % count + count) % count
+    return if (forward > count / 2) forward - count else forward
 }
 
 @Composable
@@ -302,9 +317,11 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
 
 /**
  * Infinite horizontal game carousel.
- * Visible slots are -2..2 around the selected game. The outer slots are clipped by the
- * container so more games are clearly visible outside the viewport. Swiping right selects
- * the previous game and swiping left selects the next game with circular indexing.
+ *
+ * The selected game lives in the repository. This composable keeps one local visual position
+ * in index units. Swipes and external selections (for example a tap in Recent) animate that
+ * position along a circular path. Icons are placed relative to the position, so they move
+ * underneath the fixed orange outline at the center of the icon area.
  */
 @Composable
 private fun GameCarousel(
@@ -316,12 +333,7 @@ private fun GameCarousel(
     val count = games.size
     if (count == 0) return
     val safeSelected = selectedIndex.coerceIn(0, count - 1)
-    val nameBlock = if (compact) 14.dp else 18.dp
-    val slots = when {
-        count == 1 -> listOf(0)
-        count == 2 -> listOf(-1, 0, 1)
-        else -> listOf(-2, -1, 0, 1, 2)
-    }
+    val nameBlock = if (compact) 16.dp else 20.dp
 
     BoxWithConstraints(
         modifier = Modifier
@@ -331,106 +343,136 @@ private fun GameCarousel(
         val density = LocalDensity.current
         val widthPx = constraints.maxWidth.toFloat()
         val itemStepPx = widthPx * 0.255f
-        val selectedSize = minOf(maxWidth * 0.20f, maxHeight - nameBlock - 4.dp).coerceAtLeast(32.dp)
+        val iconAreaHeight = (maxHeight - nameBlock).coerceAtLeast(32.dp)
+        val selectedSize = minOf(maxWidth * 0.20f, iconAreaHeight - 4.dp).coerceAtLeast(32.dp)
         val neighborSize = selectedSize * 0.76f
         val outerSize = selectedSize * 0.62f
         val nameMaxWidth = maxWidth * 0.42f
         val flingThresholdPx = with(density) { 380.dp.toPx() }
 
-        var dragOffset by remember(count) { mutableFloatStateOf(0f) }
-        val latestSelected by rememberUpdatedState(safeSelected)
-        val latestCount by rememberUpdatedState(count)
-        val latestSelect by rememberUpdatedState(onSelectIndex)
-        val latestStep by rememberUpdatedState(itemStepPx)
+        // Unbounded visual position in index units. Whole values mean "settled".
+        var position by remember { mutableFloatStateOf(safeSelected.toFloat()) }
+        var motionJob by remember { mutableStateOf<Job?>(null) }
+        var dragStartPosition by remember { mutableFloatStateOf(safeSelected.toFloat()) }
+        val scope = rememberCoroutineScope()
+
+        val latestCountState = rememberUpdatedState(count)
+        val latestSelectState = rememberUpdatedState(onSelectIndex)
+        val latestStepState = rememberUpdatedState(itemStepPx)
+
+        // A new displayed list (add, remove, search) resets the visual position.
+        LaunchedEffect(games) {
+            motionJob?.cancel()
+            motionJob = null
+            position = safeSelected.toFloat()
+            dragStartPosition = position
+        }
+
+        // External selection changes animate along the shortest circular path.
+        LaunchedEffect(safeSelected, count) {
+            val shown = circularIndex(position.roundToInt(), count)
+            if (shown == safeSelected) return@LaunchedEffect
+            val delta = circularDelta(shown, safeSelected, count)
+            if (delta == 0) return@LaunchedEffect
+            val target = position.roundToInt() + delta
+            val start = position
+            motionJob?.cancel()
+            motionJob = scope.launch {
+                animate(
+                    initialValue = start,
+                    targetValue = target.toFloat(),
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                ) { value, _ -> position = value }
+                position = target.toFloat()
+            }
+        }
 
         val dragState = rememberDraggableState { delta ->
-            if (latestCount > 1) {
-                dragOffset = (dragOffset + delta).coerceIn(-latestStep, latestStep)
+            if (latestCountState.value > 1) {
+                position -= delta / latestStepState.value
             }
         }
 
         Box(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
+                .height(iconAreaHeight)
+                .align(Alignment.TopCenter)
                 .clipToBounds()
-                .draggable(
-                    state = dragState,
-                    orientation = Orientation.Horizontal,
-                    onDragStopped = { velocity ->
-                        if (latestCount > 1) {
-                            val step = latestStep
-                            val threshold = step * 0.22f
-                            val direction = when {
-                                dragOffset > threshold || velocity > flingThresholdPx -> 1
-                                dragOffset < -threshold || velocity < -flingThresholdPx -> -1
-                                else -> 0
-                            }
-                            if (direction == 0) {
-                                animate(
-                                    initialValue = dragOffset,
-                                    targetValue = 0f,
-                                    animationSpec = tween(durationMillis = 160),
-                                ) { value, _ -> dragOffset = value }
-                            } else {
-                                animate(
-                                    initialValue = dragOffset,
-                                    targetValue = direction * step,
-                                    animationSpec = tween(durationMillis = 160),
-                                ) { value, _ -> dragOffset = value }
-                                val oldIndex = latestSelected
-                                val newIndex = if (direction > 0) {
-                                    circularPreviousIndex(oldIndex, latestCount)
-                                } else {
-                                    circularNextIndex(oldIndex, latestCount)
+                .then(
+                    if (count > 1) {
+                        Modifier.draggable(
+                            state = dragState,
+                            orientation = Orientation.Horizontal,
+                            onDragStarted = {
+                                motionJob?.cancel()
+                                dragStartPosition = position
+                            },
+                            onDragStopped = { velocity ->
+                                val step = latestStepState.value
+                                if (latestCountState.value > 1 && step > 0f) {
+                                    val n = latestCountState.value
+                                    val flingShift = (-velocity / step) * 0.12f
+                                    val startNearest = dragStartPosition.roundToInt()
+                                    val displacement = position - dragStartPosition
+                                    var target = (position + flingShift).roundToInt()
+                                    if (target == startNearest) {
+                                        target = when {
+                                            displacement > 0.2f || velocity < -flingThresholdPx -> startNearest + 1
+                                            displacement < -0.2f || velocity > flingThresholdPx -> startNearest - 1
+                                            else -> target
+                                        }
+                                    }
+                                    val normalizedTarget = circularIndex(target, n)
+                                    motionJob?.cancel()
+                                    motionJob = scope.launch {
+                                        animate(
+                                            initialValue = position,
+                                            targetValue = target.toFloat(),
+                                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                                        ) { value, _ -> position = value }
+                                        position = target.toFloat()
+                                        latestSelectState.value(normalizedTarget)
+                                    }
                                 }
-                                dragOffset = 0f
-                                latestSelect(circularIndex(newIndex, latestCount))
-                            }
-                        }
+                            },
+                        )
+                    } else {
+                        Modifier
                     },
                 ),
         ) {
+            val centerIndex = position.roundToInt()
+            val frac = position - centerIndex
+            val slots = if (count == 1) listOf(0) else (-3..3).toList()
+
             slots.forEach { slot ->
-                val gameIndex = circularIndex(safeSelected + slot, count)
-                val game = games[gameIndex]
-                val isSelected = slot == 0
-                val distance = abs(slot)
-                val iconSize = when (distance) {
-                    0 -> selectedSize
-                    1 -> neighborSize
-                    else -> outerSize
-                }
-                val alpha = when (distance) {
-                    0 -> 1f
-                    1 -> 0.6f
-                    else -> 0.3f
-                }
-                val x = slot * itemStepPx + dragOffset
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .offset { IntOffset(x.roundToInt(), 0) }
-                        .alpha(alpha),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
+                key(slot) {
+                    val gameIndex = circularIndex(centerIndex + slot, count)
+                    val game = games[gameIndex]
+                    val distance = abs(slot - frac)
+                    val iconSize = when {
+                        distance <= 1f -> lerp(selectedSize, neighborSize, distance)
+                        distance <= 2f -> lerp(neighborSize, outerSize, distance - 1f)
+                        else -> outerSize
+                    }
+                    val alpha = when {
+                        distance <= 1f -> 1f - 0.4f * distance
+                        distance <= 2f -> 0.6f - 0.3f * (distance - 1f)
+                        else -> 0.3f
+                    }
+                    val isCenter = distance < 0.5f
+                    val x = (slot - frac) * itemStepPx
                     Box(
                         modifier = Modifier
+                            .align(Alignment.Center)
+                            .offset { IntOffset(x.roundToInt(), 0) }
+                            .alpha(alpha)
                             .size(iconSize)
                             .clip(RoundedCornerShape(iconSize * 0.26f))
-                            .background(if (isSelected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
-                            .then(
-                                if (isSelected) {
-                                    Modifier.border(
-                                        width = 2.dp,
-                                        color = AxonixColors.Orange,
-                                        shape = RoundedCornerShape(iconSize * 0.26f),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .clickable(enabled = !isSelected) {
-                                latestSelect(circularIndex(safeSelected + slot, latestCount))
+                            .background(if (isCenter) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
+                            .clickable(enabled = gameIndex != circularIndex(centerIndex, count)) {
+                                latestSelectState.value(gameIndex)
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -442,24 +484,36 @@ private fun GameCarousel(
                                 .padding(iconSize * 0.14f),
                         )
                     }
-                    Spacer(Modifier.height(if (compact) 3.dp else 5.dp))
-                    if (isSelected) {
-                        Text(
-                            text = game.name,
-                            color = AxonixColors.Orange,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = if (compact) 10.sp else 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(nameMaxWidth),
-                        )
-                    } else {
-                        Spacer(Modifier.height(nameBlock - if (compact) 3.dp else 5.dp))
-                    }
                 }
             }
+
+            // Fixed selection outline. It never moves; icons pass underneath it.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(selectedSize)
+                    .border(
+                        width = 2.dp,
+                        color = AxonixColors.Orange,
+                        shape = RoundedCornerShape(selectedSize * 0.26f),
+                    ),
+            )
         }
+
+        val selectedName = games[circularIndex(position.roundToInt(), count)].name
+        Text(
+            text = selectedName,
+            color = AxonixColors.Orange,
+            fontWeight = FontWeight.Bold,
+            fontSize = if (compact) 10.sp else 12.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .width(nameMaxWidth)
+                .height(nameBlock),
+        )
     }
 }
 
