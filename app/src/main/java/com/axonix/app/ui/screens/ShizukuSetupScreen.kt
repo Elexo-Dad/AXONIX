@@ -26,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -36,6 +35,7 @@ import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 private val ShizukuGreen = Color(0xFF4CAF50)
 
@@ -103,7 +103,7 @@ fun ShizukuSetupScreen(
                                 ShizukuConnectionState.ERROR -> "Error"
                             },
                             color = if (shizukuState == ShizukuConnectionState.CONNECTED) ShizukuGreen else AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.SectionHeading,
                             fontSize = 14.sp,
                         )
                         Text(
@@ -116,6 +116,7 @@ fun ShizukuSetupScreen(
                                 ShizukuConnectionState.ERROR -> "An unexpected error occurred."
                             },
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                         )
@@ -133,13 +134,14 @@ fun ShizukuSetupScreen(
                         Text(
                             text = "Shizuku is not installed",
                             color = AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.SectionHeading,
                             fontSize = 14.sp,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Install the official Shizuku application to use supported advanced features.",
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                         )
@@ -161,13 +163,14 @@ fun ShizukuSetupScreen(
                         Text(
                             text = "Start Shizuku Service",
                             color = AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.SectionHeading,
                             fontSize = 14.sp,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Open Shizuku and start its service using a supported method. AXONIX cannot start the Shizuku service itself.",
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                         )
@@ -189,13 +192,14 @@ fun ShizukuSetupScreen(
                         Text(
                             text = "AXONIX Permission Required",
                             color = AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.SectionHeading,
                             fontSize = 14.sp,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "Grant Shizuku access to AXONIX to enable supported system-level features.",
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
                         )
@@ -226,7 +230,7 @@ fun ShizukuSetupScreen(
                 Text(
                     text = "Setup Instructions",
                     color = AxonixColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(6.dp))
@@ -242,6 +246,7 @@ fun ShizukuSetupScreen(
                     Text(
                         text = step,
                         color = AxonixColors.TextSecondary,
+                        style = AxonixTextStyles.Body,
                         fontSize = 11.sp,
                         lineHeight = 14.sp,
                     )
@@ -251,6 +256,7 @@ fun ShizukuSetupScreen(
                 Text(
                     text = "On supported Android versions, wireless debugging can start Shizuku without a computer. Rooted devices can use the supported root-based method. The official Shizuku app handles its own pairing and service start.",
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.Body,
                     fontSize = 10.sp,
                     lineHeight = 13.sp,
                 )

@@ -27,7 +27,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +36,7 @@ import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun SettingsScreen(
@@ -87,7 +87,7 @@ fun SettingsScreen(
                 Text(
                     text = "Permissions",
                     color = AxonixColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -137,7 +137,7 @@ fun SettingsScreen(
                     Text(
                         text = "Gaming Session",
                         color = AxonixColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
+                        style = AxonixTextStyles.SectionHeading,
                         fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -151,6 +151,7 @@ fun SettingsScreen(
                     Text(
                         text = "A session starts when you tap Start Game. It shows an ongoing notification and tracks recent library games while it is on. Android can stop background work at any time, and the session ends when you stop it.",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = 10.sp,
                         lineHeight = 14.sp,
                     )
@@ -172,7 +173,7 @@ fun SettingsScreen(
                     Text(
                         text = "Shizuku",
                         color = AxonixColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
+                        style = AxonixTextStyles.SectionHeading,
                         fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(6.dp))
@@ -186,6 +187,7 @@ fun SettingsScreen(
                     Text(
                         text = "AXONIX checks the running Shizuku service. The game library, carousel and recent games do not need Shizuku.",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = 10.sp,
                         lineHeight = 14.sp,
                     )
@@ -198,19 +200,20 @@ fun SettingsScreen(
                     Text(
                         text = "About",
                         color = AxonixColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
+                        style = AxonixTextStyles.SectionHeading,
                         fontSize = 14.sp,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = "AXONIX 1.1",
                         color = AxonixColors.TextSecondary,
-                        fontWeight = FontWeight.Medium,
+                        style = AxonixTextStyles.Technical,
                         fontSize = 12.sp,
                     )
                     Text(
                         text = "Game library and recent games are stored locally on this device.",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = 10.sp,
                         lineHeight = 14.sp,
                     )
@@ -246,7 +249,7 @@ private fun PermissionRow(
             Text(
                 text = title,
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
+                style = AxonixTextStyles.SectionHeading,
                 fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -255,7 +258,7 @@ private fun PermissionRow(
             Text(
                 text = if (granted) "Granted" else "Not granted",
                 color = if (granted) AxonixColors.Orange else AxonixColors.TextMuted,
-                fontWeight = FontWeight.Medium,
+                style = AxonixTextStyles.Navigation,
                 fontSize = 10.sp,
             )
         }
@@ -263,6 +266,7 @@ private fun PermissionRow(
         Text(
             text = description,
             color = AxonixColors.TextMuted,
+            style = AxonixTextStyles.Body,
             fontSize = 10.sp,
             lineHeight = 13.sp,
         )
@@ -296,13 +300,14 @@ private fun StatusLine(
         Text(
             text = title,
             color = AxonixColors.TextSecondary,
+            style = AxonixTextStyles.Body,
             fontSize = 12.sp,
             modifier = Modifier.weight(1f),
         )
         Text(
             text = if (active) activeText else inactiveText,
             color = if (active) AxonixColors.Orange else AxonixColors.TextMuted,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.TechnicalStrong,
             fontSize = 11.sp,
         )
     }
