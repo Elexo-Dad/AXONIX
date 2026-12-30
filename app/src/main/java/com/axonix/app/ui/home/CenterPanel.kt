@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import com.axonix.app.ui.theme.AxonixColors
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // Circular indexing helpers. They never return an invalid index for a non-empty list.
 internal fun circularIndex(index: Int, count: Int): Int {
@@ -320,8 +322,10 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
  *
  * HorizontalPager holds a large virtual page range. Each page maps to a game by
  * [circularIndex], so the list is never duplicated and the loop has no reset or jump.
- * The settled page is the only index that drives selection: the selection outline is drawn
- * on the settled card itself, and the name below is read from that same card.
+ * The orange selection frame is a fixed overlay in the middle of the viewport. It is not
+ * part of any game card, so it never moves with the pager. The nearest page to the
+ * viewport center drives the name and the card highlight, and the settled page commits
+ * the selection to the app state.
  */
 @Composable
 private fun GameCarousel(
@@ -381,7 +385,14 @@ private fun GameCarouselPager(
             pageCount = { if (count == 1) 1 else Int.MAX_VALUE },
         )
 
-        // The settled page is the source of truth. Push it to the repository once it settles.
+        // The page closest to the viewport center. This is the game inside the fixed frame.
+        val centeredPage by remember(pagerState) {
+            derivedStateOf {
+                (pagerState.currentPage + pagerState.currentPageOffsetFraction).roundToInt()
+            }
+        }
+
+        // The settled page is the committed selection. Push it to the repository once it settles.
         LaunchedEffect(pagerState, count) {
             snapshotFlow { pagerState.settledPage }
                 .distinctUntilChanged()
@@ -394,11 +405,11 @@ private fun GameCarouselPager(
         }
 
         // An external selection (for example a tap in Recent) moves along the shortest path.
+        // animateScrollToPage also cancels any running fling, so the tap always wins.
         LaunchedEffect(pagerState, count, selectedIndex) {
             val targetIndex = circularIndex(selectedIndex, count)
             val shownIndex = circularIndex(pagerState.settledPage, count)
             if (targetIndex == shownIndex) return@LaunchedEffect
-            if (pagerState.isScrollInProgress) return@LaunchedEffect
             val delta = circularDelta(shownIndex, targetIndex, count)
             if (delta == 0) return@LaunchedEffect
             pagerState.animateScrollToPage(pagerState.settledPage + delta)
@@ -422,7 +433,7 @@ private fun GameCarouselPager(
             ),
         ) { page ->
             val game = games[circularIndex(page, count)]
-            val isSelected = page == pagerState.settledPage
+            val isSelected = page == centeredPage
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
@@ -447,17 +458,6 @@ private fun GameCarouselPager(
                         }
                         .clip(RoundedCornerShape(selectedSize * 0.26f))
                         .background(if (isSelected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(
-                                    width = 2.dp,
-                                    color = AxonixColors.Orange,
-                                    shape = RoundedCornerShape(selectedSize * 0.26f),
-                                )
-                            } else {
-                                Modifier
-                            },
-                        )
                         .clickable(enabled = count > 1 && !isSelected) {
                             scope.launch { pagerState.animateScrollToPage(page) }
                         },
@@ -474,8 +474,29 @@ private fun GameCarouselPager(
             }
         }
 
-        // The name and the outline both come from the same settled card.
-        val selectedName = games[circularIndex(pagerState.settledPage, count)].name
+        // Fixed selection frame. It belongs to the viewport, not to any game card, so it stays
+        // at the exact horizontal center while the pager scrolls underneath. It has no pointer
+        // input, so it never blocks swipes.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(iconAreaHeight),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(selectedSize)
+                    .border(
+                        width = 2.dp,
+                        color = AxonixColors.Orange,
+                        shape = RoundedCornerShape(selectedSize * 0.26f),
+                    ),
+            )
+        }
+
+        // The name comes from the game inside the fixed frame.
+        val selectedName = games[circularIndex(centeredPage, count)].name
         Text(
             text = selectedName,
             color = AxonixColors.Orange,
