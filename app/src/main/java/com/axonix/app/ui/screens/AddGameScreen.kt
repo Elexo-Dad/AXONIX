@@ -51,6 +51,8 @@ import com.axonix.app.ui.components.EmptyState
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun AddGameScreen(
@@ -118,8 +120,9 @@ fun AddGameScreen(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AxonixColors.CardPrimary),
+                .clip(CyberShapes.Panel)
+                .background(AxonixColors.CardPrimary)
+                .border(1.dp, CyberBrushes.Metallic, CyberShapes.Panel),
         ) {
             when {
                 state.installedAppsLoading -> Box(
@@ -203,8 +206,12 @@ private fun InstalledAppRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CyberShapes.PanelSmall)
             .background(if (selected) AxonixColors.SurfaceRaised else Color.Transparent)
+            .then(
+                if (selected) Modifier.border(1.dp, AxonixColors.Orange, CyberShapes.PanelSmall)
+                else Modifier.border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
+            )
             .clickable(enabled = !alreadyAdded, onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -212,8 +219,9 @@ private fun InstalledAppRow(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AxonixColors.CardSecondary),
+                .clip(CyberShapes.PanelSmall)
+                .background(AxonixColors.CardSecondary)
+                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(
@@ -266,8 +274,9 @@ private fun InstalledAppRow(
             selected -> Box(
                 modifier = Modifier
                     .size(24.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AxonixColors.Orange),
+                    .clip(CyberShapes.Chip)
+                    .background(CyberBrushes.Orange)
+                    .border(1.dp, CyberBrushes.OrangeBevel, CyberShapes.Chip),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -281,9 +290,9 @@ private fun InstalledAppRow(
             else -> Box(
                 modifier = Modifier
                     .size(24.dp)
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(CyberShapes.Chip)
                     .background(AxonixColors.SurfaceRaised)
-                    .border(1.dp, AxonixColors.Border, RoundedCornerShape(8.dp)),
+                    .border(1.dp, CyberBrushes.Metallic, CyberShapes.Chip),
             )
         }
     }

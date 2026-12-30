@@ -1,6 +1,7 @@
 package com.axonix.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,6 +42,8 @@ import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun AccountScreen(
@@ -85,8 +88,9 @@ fun AccountScreen(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(CircleShape)
-                            .background(AxonixColors.SurfaceRaised),
+                            .clip(CyberShapes.PanelSmall)
+                            .background(AxonixColors.SurfaceRaised)
+                            .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -128,8 +132,9 @@ fun AccountScreen(
                         Box(
                             modifier = Modifier
                                 .size(30.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(AxonixColors.CardPrimary),
+                                .clip(CyberShapes.PanelSmall)
+                                .background(AxonixColors.CardPrimary)
+                                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                             contentAlignment = Alignment.Center,
                         ) {
                             AppIcon(
@@ -226,8 +231,9 @@ private fun AccountActionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CyberShapes.PanelSmall)
             .background(AxonixColors.CardPrimary)
+            .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(10.dp)
             .alpha(if (enabled) 1f else 0.45f),
@@ -237,8 +243,9 @@ private fun AccountActionRow(
         Box(
             modifier = Modifier
                 .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(AxonixColors.Orange),
+                .clip(CyberShapes.PanelSmall)
+                .background(CyberBrushes.Orange)
+                .border(1.dp, CyberBrushes.OrangeBevel, CyberShapes.PanelSmall),
             contentAlignment = Alignment.Center,
         ) {
             Icon(

@@ -1,6 +1,7 @@
 package com.axonix.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,8 @@ import com.axonix.app.ui.components.EmptyState
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun MyGamesScreen(
@@ -69,8 +72,9 @@ fun MyGamesScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AxonixColors.CardPrimary),
+                    .clip(CyberShapes.Panel)
+                    .background(AxonixColors.CardPrimary)
+                    .border(1.dp, CyberBrushes.Metallic, CyberShapes.Panel),
                 contentAlignment = Alignment.Center,
             ) {
                 EmptyState(
@@ -93,16 +97,21 @@ fun MyGamesScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(CyberShapes.Tile)
                             .background(if (selected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
+                            .then(
+                                if (selected) Modifier.border(1.dp, AxonixColors.Orange, CyberShapes.Tile)
+                                else Modifier.border(1.dp, CyberBrushes.Metallic, CyberShapes.Tile),
+                            )
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(AxonixColors.CardSecondary),
+                                .clip(CyberShapes.PanelSmall)
+                                .background(AxonixColors.CardSecondary)
+                                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                             contentAlignment = Alignment.Center,
                         ) {
                             AppIcon(
@@ -131,8 +140,9 @@ fun MyGamesScreen(
                                 if (selected) {
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(AxonixColors.Orange)
+                                            .clip(CyberShapes.Chip)
+                                            .background(CyberBrushes.Orange)
+                                            .border(1.dp, CyberBrushes.OrangeBevel, CyberShapes.Chip)
                                             .padding(horizontal = 6.dp, vertical = 2.dp),
                                     ) {
                                         Text(
@@ -157,8 +167,9 @@ fun MyGamesScreen(
                             Box(
                                 modifier = Modifier
                                     .height(32.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AxonixColors.Orange)
+                                    .clip(CyberShapes.Button)
+                                    .background(CyberBrushes.Orange)
+                                    .border(1.dp, CyberBrushes.OrangeBevel, CyberShapes.Button)
                                     .clickable { viewModel.selectGame(game.packageName) }
                                     .padding(horizontal = 14.dp),
                                 contentAlignment = Alignment.Center,
@@ -175,8 +186,9 @@ fun MyGamesScreen(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(CyberShapes.PanelSmall)
                                 .background(AxonixColors.CardSecondary)
+                                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall)
                                 .clickable { viewModel.removeGame(game.packageName) },
                             contentAlignment = Alignment.Center,
                         ) {

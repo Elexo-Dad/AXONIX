@@ -1,6 +1,7 @@
 package com.axonix.app.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +44,8 @@ import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -61,8 +64,9 @@ fun NotificationsScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AxonixColors.CardPrimary),
+                .clip(CyberShapes.Panel)
+                .background(AxonixColors.CardPrimary)
+                .border(1.dp, CyberBrushes.Metallic, CyberShapes.Panel),
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
@@ -89,8 +93,9 @@ fun DownloadsScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
-                .background(AxonixColors.CardPrimary),
+                .clip(CyberShapes.Panel)
+                .background(AxonixColors.CardPrimary)
+                .border(1.dp, CyberBrushes.Metallic, CyberShapes.Panel),
             contentAlignment = Alignment.Center,
         ) {
             EmptyState(
@@ -134,8 +139,9 @@ fun ToolsScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(CyberShapes.Tile)
                                 .background(AxonixColors.CardSecondary)
+                                .border(1.dp, CyberBrushes.Metallic, CyberShapes.Tile)
                                 .clickable { onOpenFeature(tool) }
                                 .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -144,8 +150,9 @@ fun ToolsScreen(
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(AxonixColors.SurfaceRaised),
+                                    .clip(CyberShapes.PanelSmall)
+                                    .background(AxonixColors.SurfaceRaised)
+                                    .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
@@ -216,8 +223,9 @@ fun FeatureScreen(
                     Box(
                         modifier = Modifier
                             .size(52.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(AxonixColors.Orange),
+                            .clip(CyberShapes.Tile)
+                            .background(CyberBrushes.Orange)
+                            .border(1.dp, CyberBrushes.OrangeBevel, CyberShapes.Tile),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -327,8 +335,9 @@ fun GameInfoScreen(
                         Box(
                             modifier = Modifier
                                 .size(64.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(AxonixColors.SurfaceRaised),
+                                .clip(CyberShapes.PanelSmall)
+                                .background(AxonixColors.SurfaceRaised)
+                                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                             contentAlignment = Alignment.Center,
                         ) {
                             AppIcon(
@@ -383,8 +392,9 @@ private fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(CyberShapes.PanelSmall)
             .background(AxonixColors.CardPrimary)
+            .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall)
             .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
