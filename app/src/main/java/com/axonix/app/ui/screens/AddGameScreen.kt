@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,6 +50,7 @@ import com.axonix.app.ui.components.AxonixSearchField
 import com.axonix.app.ui.components.EmptyState
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun AddGameScreen(
@@ -136,6 +136,7 @@ fun AddGameScreen(
                         Text(
                             text = "Loading installed apps...",
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
                             fontSize = 12.sp,
                         )
                     }
@@ -228,7 +229,7 @@ private fun InstalledAppRow(
             Text(
                 text = app.label,
                 color = if (alreadyAdded) AxonixColors.TextSecondary else AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Medium,
+                style = AxonixTextStyles.BodyMedium,
                 fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -236,6 +237,7 @@ private fun InstalledAppRow(
             Text(
                 text = app.packageName,
                 color = AxonixColors.TextMuted,
+                style = AxonixTextStyles.Technical,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -256,8 +258,8 @@ private fun InstalledAppRow(
                 Text(
                     text = "Added",
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.BodyMedium,
                     fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
                 )
             }
 

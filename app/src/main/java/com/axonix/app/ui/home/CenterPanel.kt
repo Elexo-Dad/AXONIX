@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,6 +51,7 @@ import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -136,12 +136,14 @@ private fun ShizukuStatusIndicator(connected: Boolean, compact: Boolean) {
             Text(
                 text = mainText,
                 color = if (connected) Color(0xFF4CAF50) else AxonixColors.TextPrimary,
+                style = AxonixTextStyles.BodyMedium,
                 fontSize = if (compact) 11.sp else 12.sp,
                 maxLines = 1,
             )
             Text(
                 text = subtitleText,
                 color = if (connected) Color.Transparent else AxonixColors.TextMuted,
+                style = AxonixTextStyles.Body,
                 fontSize = if (compact) 9.sp else 10.sp,
                 maxLines = 1,
             )
@@ -185,7 +187,7 @@ private fun GameLibraryCard(
                 Text(
                     text = "GAME LIBRARY",
                     color = AxonixColors.Orange,
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = if (compact) 9.sp else 10.sp,
                     letterSpacing = 1.sp,
                     maxLines = 1,
@@ -194,6 +196,7 @@ private fun GameLibraryCard(
                     Text(
                         text = if (allGames.size == 1) "1 game" else "${allGames.size} games",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Technical,
                         fontSize = if (compact) 9.sp else 10.sp,
                         maxLines = 1,
                     )
@@ -203,7 +206,7 @@ private fun GameLibraryCard(
                 Text(
                     text = "Manage",
                     color = AxonixColors.TextSecondary,
-                    fontWeight = FontWeight.Medium,
+                    style = AxonixTextStyles.Navigation,
                     fontSize = if (compact) 10.sp else 11.sp,
                     maxLines = 1,
                     modifier = Modifier
@@ -246,6 +249,7 @@ private fun GameLibraryCard(
                     Text(
                         text = "No games match your search.",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
                     )
@@ -287,6 +291,7 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
             Text(
                 text = "Your game library is empty",
                 color = AxonixColors.TextSecondary,
+                style = AxonixTextStyles.Body,
                 fontSize = 11.sp,
                 maxLines = 1,
             )
@@ -313,7 +318,7 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
             Text(
                 text = "Add Game",
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
+                style = AxonixTextStyles.Button,
                 fontSize = if (compact) 13.sp else 15.sp,
                 maxLines = 1,
             )
@@ -322,6 +327,7 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
         Text(
             text = "Choose installed apps to add",
             color = AxonixColors.TextMuted,
+            style = AxonixTextStyles.Body,
             fontSize = if (compact) 9.sp else 10.sp,
             maxLines = 1,
         )
@@ -511,7 +517,7 @@ private fun GameCarouselPager(
         Text(
             text = selectedName,
             color = AxonixColors.Orange,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.FeaturedTitle,
             fontSize = if (compact) 10.sp else 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -554,7 +560,7 @@ private fun QuickShortcutSection(compact: Boolean, onOpenFeature: (ToolFeature) 
                 Text(
                     text = feature.label,
                     color = AxonixColors.TextPrimary,
-                    fontWeight = FontWeight.Medium,
+                    style = AxonixTextStyles.Navigation,
                     fontSize = if (compact) 11.sp else 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
