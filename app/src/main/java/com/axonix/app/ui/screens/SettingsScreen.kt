@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +39,8 @@ import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun SettingsScreen(
@@ -182,6 +186,7 @@ fun SettingsScreen(
                         active = state.shizukuConnected,
                         activeText = "Connected",
                         inactiveText = "Not connected",
+                        activeColor = AxonixColors.ShizukuGreen,
                     )
                     Spacer(Modifier.height(5.dp))
                     Text(
@@ -234,8 +239,9 @@ private fun PermissionRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(CyberShapes.PanelSmall)
             .background(AxonixColors.CardPrimary)
+            .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall)
             .padding(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -288,13 +294,14 @@ private fun StatusLine(
     active: Boolean,
     activeText: String,
     inactiveText: String,
+    activeColor: Color = AxonixColors.Orange,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(
             modifier = Modifier
                 .size(8.dp)
                 .clip(CircleShape)
-                .background(if (active) AxonixColors.Orange else AxonixColors.TextMuted),
+                .background(if (active) activeColor else AxonixColors.TextMuted),
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -306,7 +313,7 @@ private fun StatusLine(
         )
         Text(
             text = if (active) activeText else inactiveText,
-            color = if (active) AxonixColors.Orange else AxonixColors.TextMuted,
+            color = if (active) activeColor else AxonixColors.TextMuted,
             style = AxonixTextStyles.TechnicalStrong,
             fontSize = 11.sp,
         )

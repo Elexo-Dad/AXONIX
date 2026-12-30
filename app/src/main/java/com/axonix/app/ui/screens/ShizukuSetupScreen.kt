@@ -90,7 +90,7 @@ fun ShizukuSetupScreen(
                         modifier = Modifier
                             .size(10.dp)
                             .clip(CircleShape)
-                            .background(if (shizukuState == ShizukuConnectionState.CONNECTED) ShizukuGreen else AxonixColors.TextMuted),
+                            .background(if (shizukuState == ShizukuConnectionState.CONNECTED) ShizukuGreen else AxonixColors.Silver),
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(

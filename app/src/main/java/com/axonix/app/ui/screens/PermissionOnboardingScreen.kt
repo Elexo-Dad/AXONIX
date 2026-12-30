@@ -5,6 +5,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.LinearProgressIndicator
@@ -36,6 +38,8 @@ import com.axonix.app.ui.AxonixViewModel
 import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -124,7 +128,7 @@ fun PermissionOnboardingScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(4.dp)
-                .clip(RoundedCornerShape(2.dp)),
+                .clip(CutCornerShape(2.dp)),
             color = AxonixColors.Orange,
             trackColor = AxonixColors.SurfaceRaised,
         )
@@ -175,8 +179,9 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
+            .clip(CyberShapes.Tile)
             .background(AxonixColors.CardSecondary)
+            .border(1.dp, CyberBrushes.Metallic, CyberShapes.Tile)
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -185,7 +190,11 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
             modifier = Modifier
                 .size(10.dp)
                 .clip(CircleShape)
-                .background(if (item.granted) Color(0xFF4CAF50) else AxonixColors.Orange),
+                .background(
+                    if (item.granted) {
+                        if (item.title == "Shizuku") AxonixColors.ShizukuGreen else AxonixColors.Orange
+                    } else AxonixColors.TextMuted,
+                ),
         )
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -215,7 +224,9 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
             )
             Text(
                 text = if (item.granted) "Granted" else "Not granted",
-                color = if (item.granted) Color(0xFF4CAF50) else AxonixColors.TextSecondary,
+                color = if (item.granted) {
+                    if (item.title == "Shizuku") AxonixColors.ShizukuGreen else AxonixColors.Orange
+                } else AxonixColors.TextSecondary,
                 style = AxonixTextStyles.BodyMedium,
                 fontSize = 10.sp,
             )
@@ -231,13 +242,14 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
             Box(
                 modifier = Modifier
                     .size(30.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(AxonixColors.SurfaceRaised),
+                    .clip(CyberShapes.Chip)
+                    .background(AxonixColors.SurfaceRaised)
+                    .border(1.dp, CyberBrushes.Metallic, CyberShapes.Chip),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = "OK",
-                    color = Color(0xFF4CAF50),
+                    color = if (item.title == "Shizuku") AxonixColors.ShizukuGreen else AxonixColors.Orange,
                     style = AxonixTextStyles.Button,
                     fontSize = 10.sp,
                 )
