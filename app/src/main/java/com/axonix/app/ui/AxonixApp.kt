@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import com.axonix.app.ui.home.AxonixHomeScreen
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberShapes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.ui.screens.AccountScreen
@@ -110,6 +111,7 @@ fun AxonixApp() {
     if (showShizukuIntro) {
         AlertDialog(
             onDismissRequest = { },
+            shape = CyberShapes.Dialog,
             containerColor = AxonixColors.CardSecondary,
             titleContentColor = AxonixColors.TextPrimary,
             textContentColor = AxonixColors.TextSecondary,

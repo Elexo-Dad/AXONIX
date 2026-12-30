@@ -1010,7 +1010,7 @@ class AxonixSplashView @JvmOverloads constructor(
     }
 
     companion object {
-        private const val ORANGE = 0xFFC85305.toInt()
+        private const val ORANGE = 0xFFFF6A00.toInt()
         private const val GRAY = 0xFF858585.toInt()
         private const val GUNMETAL = 0xFF343434.toInt()
         private const val WORDMARK = "AXONIX"
