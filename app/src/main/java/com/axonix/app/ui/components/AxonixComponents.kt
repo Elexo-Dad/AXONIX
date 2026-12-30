@@ -2,6 +2,7 @@ package com.axonix.app.ui.components
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
@@ -46,6 +47,8 @@ import com.axonix.app.core.AppIconLoader
 import com.axonix.app.ui.home.SquareIconButton
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 /** Shows the real application icon, or a neutral game icon while loading or when unavailable. */
 @Composable
@@ -100,6 +103,14 @@ fun ScreenTopBar(
             size = 38.dp,
             iconSize = 20.dp,
         )
+        // Small orange edge marker ties every destination header to the AXONIX identity.
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(28.dp)
+                .clip(CutCornerShape(topStart = 3.dp, bottomEnd = 3.dp))
+                .background(AxonixColors.Orange),
+        )
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -124,6 +135,7 @@ fun ScreenTopBar(
     }
 }
 
+/** Angular primary/secondary action button with metallic border and orange illumination. */
 @Composable
 fun AxonixButton(
     label: String,
@@ -134,16 +146,20 @@ fun AxonixButton(
     height: Dp = 42.dp,
     textSize: TextUnit = 13.sp,
 ) {
-    val backgroundColor = when {
-        filled && enabled -> AxonixColors.Orange
-        filled -> AxonixColors.SurfaceRaised
-        else -> AxonixColors.SurfaceRaised
-    }
+    val shape = CyberShapes.Button
+    val highlighted = filled && enabled
     Box(
         modifier = modifier
             .height(height)
-            .clip(RoundedCornerShape(12.dp))
-            .background(backgroundColor)
+            .clip(shape)
+            .background(
+                if (highlighted) CyberBrushes.Orange else SolidColor(AxonixColors.SurfaceRaised),
+            )
+            .border(
+                width = 1.dp,
+                brush = if (highlighted) CyberBrushes.OrangeBevel else CyberBrushes.Metallic,
+                shape = shape,
+            )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.Center,
@@ -167,6 +183,7 @@ fun EmptyState(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
+    val shape = CutCornerShape(topStart = 14.dp, topEnd = 4.dp, bottomEnd = 14.dp, bottomStart = 4.dp)
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -175,14 +192,15 @@ fun EmptyState(
         Box(
             modifier = Modifier
                 .size(54.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(AxonixColors.SurfaceRaised),
+                .clip(shape)
+                .background(AxonixColors.SurfaceRaised)
+                .border(1.dp, CyberBrushes.Metallic, shape),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = AxonixColors.TextMuted,
+                tint = AxonixColors.Orange,
                 modifier = Modifier.size(26.dp),
             )
         }
@@ -219,18 +237,20 @@ fun AxonixSearchField(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
+    val shape = CyberShapes.PanelSmall
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(AxonixColors.SurfaceRaised)
+            .clip(shape)
+            .background(AxonixColors.CardPrimary)
+            .border(1.dp, CyberBrushes.Metallic, shape)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = Icons.Outlined.Search,
             contentDescription = null,
-            tint = AxonixColors.TextMuted,
+            tint = AxonixColors.Silver,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(8.dp))
@@ -264,7 +284,7 @@ fun AxonixSearchField(
             Icon(
                 imageVector = Icons.Outlined.Close,
                 contentDescription = "Clear search",
-                tint = AxonixColors.TextMuted,
+                tint = AxonixColors.Silver,
                 modifier = Modifier
                     .size(16.dp)
                     .clickable { onValueChange("") },
