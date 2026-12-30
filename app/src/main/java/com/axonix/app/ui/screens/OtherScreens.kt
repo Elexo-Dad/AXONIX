@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +42,7 @@ import com.axonix.app.ui.components.EmptyState
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -159,7 +159,7 @@ fun ToolsScreen(
                                 Text(
                                     text = tool.label,
                                     color = AxonixColors.TextPrimary,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AxonixTextStyles.SectionHeading,
                                     fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -167,6 +167,7 @@ fun ToolsScreen(
                                 Text(
                                     text = tool.description,
                                     color = AxonixColors.TextMuted,
+                                    style = AxonixTextStyles.Body,
                                     fontSize = 10.sp,
                                     lineHeight = 13.sp,
                                     maxLines = 2,
@@ -230,13 +231,13 @@ fun FeatureScreen(
                         Text(
                             text = feature.label,
                             color = AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.FeaturedTitle,
                             fontSize = 18.sp,
                         )
                         Text(
                             text = "Not available yet",
                             color = AxonixColors.Orange,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.Button,
                             fontSize = 11.sp,
                         )
                     }
@@ -245,6 +246,7 @@ fun FeatureScreen(
                 Text(
                     text = feature.description,
                     color = AxonixColors.TextSecondary,
+                    style = AxonixTextStyles.Body,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
                 )
@@ -252,6 +254,7 @@ fun FeatureScreen(
                 Text(
                     text = "This tool is planned for a future AXONIX update. It does not change your games, device settings or overlays yet.",
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.Body,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                 )
@@ -340,7 +343,7 @@ fun GameInfoScreen(
                             Text(
                                 text = game.name,
                                 color = AxonixColors.TextPrimary,
-                                fontWeight = FontWeight.Bold,
+                                style = AxonixTextStyles.FeaturedTitle,
                                 fontSize = 18.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -348,6 +351,7 @@ fun GameInfoScreen(
                             Text(
                                 text = game.packageName,
                                 color = AxonixColors.TextMuted,
+                                style = AxonixTextStyles.Technical,
                                 fontSize = 11.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -387,14 +391,15 @@ private fun InfoRow(label: String, value: String) {
         Text(
             text = label,
             color = AxonixColors.TextMuted,
+            style = AxonixTextStyles.Body,
             fontSize = 11.sp,
             modifier = Modifier.weight(0.4f),
         )
         Text(
             text = value,
             color = AxonixColors.TextPrimary,
+            style = AxonixTextStyles.Technical,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(0.6f),

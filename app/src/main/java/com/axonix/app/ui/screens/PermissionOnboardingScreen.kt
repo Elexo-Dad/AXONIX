@@ -28,7 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +35,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.axonix.app.ui.AxonixViewModel
 import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun PermissionOnboardingScreen(
@@ -101,19 +101,20 @@ fun PermissionOnboardingScreen(
         Text(
             text = "AXONIX",
             color = AxonixColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
+            style = AxonixTextStyles.HeroItalic,
             fontSize = 26.sp,
             letterSpacing = 3.sp,
         )
         Text(
             text = "Permission setup",
             color = AxonixColors.Orange,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.SectionHeading,
             fontSize = 16.sp,
         )
         Text(
             text = "Grant only the permissions you want. All are optional and you can change them later in Settings.",
             color = AxonixColors.TextMuted,
+            style = AxonixTextStyles.Body,
             fontSize = 12.sp,
             lineHeight = 16.sp,
         )
@@ -130,6 +131,7 @@ fun PermissionOnboardingScreen(
         Text(
             text = "$grantedCount of ${items.size} granted",
             color = AxonixColors.TextSecondary,
+            style = AxonixTextStyles.Technical,
             fontSize = 11.sp,
         )
         Column(
@@ -190,7 +192,7 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
                 Text(
                     text = item.title,
                     color = AxonixColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -199,22 +201,23 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
                     Text(
                         text = "Optional",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.BodyMedium,
                         fontSize = 9.sp,
-                        fontWeight = FontWeight.Medium,
                     )
                 }
             }
             Text(
                 text = item.description,
                 color = AxonixColors.TextMuted,
+                style = AxonixTextStyles.Body,
                 fontSize = 10.sp,
                 lineHeight = 13.sp,
             )
             Text(
                 text = if (item.granted) "Granted" else "Not granted",
                 color = if (item.granted) Color(0xFF4CAF50) else AxonixColors.TextSecondary,
+                style = AxonixTextStyles.BodyMedium,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
             )
         }
         if (!item.granted) {
@@ -235,7 +238,7 @@ private fun PermissionOnboardingRow(item: PermissionOnboardingItem) {
                 Text(
                     text = "OK",
                     color = Color(0xFF4CAF50),
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.Button,
                     fontSize = 10.sp,
                 )
             }

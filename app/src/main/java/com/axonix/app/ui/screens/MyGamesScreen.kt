@@ -38,6 +38,7 @@ import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.components.EmptyState
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun MyGamesScreen(
@@ -121,7 +122,7 @@ fun MyGamesScreen(
                                 Text(
                                     text = game.name,
                                     color = AxonixColors.TextPrimary,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AxonixTextStyles.SectionHeading,
                                     fontSize = 13.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -137,7 +138,7 @@ fun MyGamesScreen(
                                         Text(
                                             text = "Selected",
                                             color = AxonixColors.TextPrimary,
-                                            fontWeight = FontWeight.Bold,
+                                            style = AxonixTextStyles.Navigation.copy(fontWeight = FontWeight.Bold),
                                             fontSize = 9.sp,
                                         )
                                     }
@@ -146,6 +147,7 @@ fun MyGamesScreen(
                             Text(
                                 text = game.packageName,
                                 color = AxonixColors.TextMuted,
+                                style = AxonixTextStyles.Technical,
                                 fontSize = 10.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -164,7 +166,7 @@ fun MyGamesScreen(
                                 Text(
                                     text = "Select",
                                     color = AxonixColors.TextPrimary,
-                                    fontWeight = FontWeight.Bold,
+                                    style = AxonixTextStyles.Button,
                                     fontSize = 11.sp,
                                 )
                             }
