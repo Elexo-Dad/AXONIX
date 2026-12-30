@@ -142,7 +142,7 @@ class GamingSessionService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_axonix)
+            .setSmallIcon(R.drawable.ic_axonix_logo)
             .setContentTitle("Gaming Session active")
             .setContentText("AXONIX is tracking recent games while this session is on.")
             .setContentIntent(openPending)

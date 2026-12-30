@@ -1,12 +1,22 @@
 package com.axonix.app
 
 import android.os.Bundle
+import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.axonix.app.ui.AxonixApp
+import com.axonix.app.ui.splash.AxonixSplashView
 import com.axonix.app.ui.theme.AxonixTheme
 
 class MainActivity : ComponentActivity() {
@@ -18,9 +28,35 @@ class MainActivity : ComponentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         applyImmersiveMode()
 
+        // Play the cinematic launch only on a genuine fresh launch. Recreations and
+        // resumes keep the dashboard without replaying the sequence.
+        val playSplash = savedInstanceState == null && !splashPlayedInProcess
+        if (playSplash) splashPlayedInProcess = true
+
         setContent {
             AxonixTheme {
-                AxonixApp()
+                var splashVisible by remember { mutableStateOf(playSplash) }
+                Box(modifier = Modifier.fillMaxSize()) {
+                    // The real dashboard is created and ready underneath the splash.
+                    AxonixApp()
+                    if (splashVisible) {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { context ->
+                                try {
+                                    AxonixSplashView(context).apply {
+                                        onFinished = { splashVisible = false }
+                                    }
+                                } catch (_: Throwable) {
+                                    // If the splash cannot be created, show the dashboard directly.
+                                    View(context).apply {
+                                        post { splashVisible = false }
+                                    }
+                                }
+                            },
+                        )
+                    }
+                }
             }
         }
     }
@@ -36,5 +72,10 @@ class MainActivity : ComponentActivity() {
             hide(WindowInsetsCompat.Type.systemBars())
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         }
+    }
+
+    companion object {
+        @Volatile
+        private var splashPlayedInProcess = false
     }
 }
