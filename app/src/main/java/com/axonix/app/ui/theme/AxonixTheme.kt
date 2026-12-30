@@ -1,7 +1,6 @@
 package com.axonix.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
@@ -49,7 +48,7 @@ private val AxonixColorScheme = darkColorScheme(
 fun AxonixTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = AxonixColorScheme,
-        typography = Typography(),
+        typography = AxonixTypography,
         content = content,
     )
 }

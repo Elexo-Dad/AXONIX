@@ -20,6 +20,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.Text
 import com.axonix.app.ui.home.AxonixHomeScreen
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.ui.screens.AccountScreen
@@ -112,11 +113,11 @@ fun AxonixApp() {
             containerColor = AxonixColors.CardSecondary,
             titleContentColor = AxonixColors.TextPrimary,
             textContentColor = AxonixColors.TextSecondary,
-            title = { Text(text = "AXONIX", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) },
+            title = { Text(text = "AXONIX", style = AxonixTextStyles.HeroItalic) },
             text = {
                 androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                    Text(text = "Want to set up Shizuku?", color = AxonixColors.TextPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-                    Text(text = "Set up Shizuku to enable additional supported features in AXONIX.", color = AxonixColors.TextMuted, fontSize = 12.sp)
+                    Text(text = "Want to set up Shizuku?", color = AxonixColors.TextPrimary, style = AxonixTextStyles.SectionHeading)
+                    Text(text = "Set up Shizuku to enable additional supported features in AXONIX.", color = AxonixColors.TextMuted, style = AxonixTextStyles.Body, fontSize = 12.sp)
                 }
             },
             confirmButton = {
@@ -124,12 +125,12 @@ fun AxonixApp() {
                     viewModel.resolveShizukuIntro(true)
                     go(AxonixScreen.SHIZUKU)
                 }) {
-                    Text(text = "Yes", color = AxonixColors.Orange, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(text = "Yes", color = AxonixColors.Orange, style = AxonixTextStyles.Button)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { viewModel.resolveShizukuIntro(false) }) {
-                    Text(text = "No", color = AxonixColors.TextSecondary)
+                    Text(text = "No", color = AxonixColors.TextSecondary, style = AxonixTextStyles.Navigation)
                 }
             },
         )

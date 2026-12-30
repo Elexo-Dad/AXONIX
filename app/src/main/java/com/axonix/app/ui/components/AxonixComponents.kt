@@ -36,8 +36,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -47,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import com.axonix.app.core.AppIconLoader
 import com.axonix.app.ui.home.SquareIconButton
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 /** Shows the real application icon, or a neutral game icon while loading or when unavailable. */
 @Composable
@@ -105,7 +104,7 @@ fun ScreenTopBar(
             Text(
                 text = title,
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
+                style = AxonixTextStyles.HeroItalic,
                 fontSize = 19.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -114,6 +113,7 @@ fun ScreenTopBar(
                 Text(
                     text = subtitle,
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.Body,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -151,7 +151,7 @@ fun AxonixButton(
         Text(
             text = label,
             color = if (enabled) AxonixColors.TextPrimary else AxonixColors.TextMuted,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.Button,
             fontSize = textSize,
             maxLines = 1,
         )
@@ -190,7 +190,7 @@ fun EmptyState(
         Text(
             text = title,
             color = AxonixColors.TextPrimary,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.SectionHeading,
             fontSize = 15.sp,
             textAlign = TextAlign.Center,
         )
@@ -198,6 +198,7 @@ fun EmptyState(
         Text(
             text = description,
             color = AxonixColors.TextMuted,
+            style = AxonixTextStyles.Body,
             fontSize = 12.sp,
             lineHeight = 16.sp,
             textAlign = TextAlign.Center,
@@ -242,6 +243,7 @@ fun AxonixSearchField(
                 Text(
                     text = placeholder,
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.Body,
                     fontSize = 12.sp,
                     maxLines = 1,
                 )
@@ -251,7 +253,7 @@ fun AxonixSearchField(
                 onValueChange = onValueChange,
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                textStyle = TextStyle(
+                textStyle = AxonixTextStyles.BodyMedium.copy(
                     color = AxonixColors.TextPrimary,
                     fontSize = 12.sp,
                 ),
