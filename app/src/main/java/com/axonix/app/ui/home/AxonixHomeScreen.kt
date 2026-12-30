@@ -1,8 +1,10 @@
 package com.axonix.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,19 +19,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -41,6 +41,8 @@ import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 @Composable
 fun AxonixHomeScreen(
@@ -140,7 +142,21 @@ private fun AxonixBottomBar(
             .fillMaxWidth()
             .background(AxonixColors.Background),
     ) {
-        HorizontalDivider(thickness = 1.dp, color = AxonixColors.Border)
+        // Metallic separator with an orange illuminated start.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            AxonixColors.Orange,
+                            AxonixColors.Border,
+                            AxonixColors.BorderSubtle,
+                        ),
+                    ),
+                ),
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -155,7 +171,6 @@ private fun AxonixBottomBar(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.PlayArrow,
                 label = "Start Game",
-                backgroundColor = AxonixColors.Orange,
                 emphasized = true,
                 compact = compact,
                 onClick = onStartGame,
@@ -164,7 +179,6 @@ private fun AxonixBottomBar(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.Security,
                 label = "Shizuku",
-                backgroundColor = AxonixColors.CardSecondary,
                 emphasized = false,
                 compact = compact,
                 onClick = onOpenShizuku,
@@ -173,7 +187,6 @@ private fun AxonixBottomBar(
                 modifier = Modifier.weight(1f),
                 icon = Icons.Outlined.Settings,
                 label = "Settings",
-                backgroundColor = AxonixColors.CardSecondary,
                 emphasized = false,
                 compact = compact,
                 onClick = onOpenSettings,
@@ -187,16 +200,23 @@ private fun BottomBarAction(
     modifier: Modifier = Modifier,
     icon: ImageVector,
     label: String,
-    backgroundColor: Color,
     emphasized: Boolean,
     compact: Boolean,
     onClick: () -> Unit,
 ) {
+    val shape = CyberShapes.Button
     Row(
         modifier = modifier
             .height(if (compact) 40.dp else 48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(backgroundColor)
+            .clip(shape)
+            .background(if (emphasized) CyberBrushes.Orange else CyberBrushes.DarkSurface)
+            .then(
+                if (emphasized) {
+                    Modifier.border(1.dp, CyberBrushes.OrangeBevel, shape)
+                } else {
+                    Modifier.border(1.dp, CyberBrushes.Metallic, shape)
+                },
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.Center,
@@ -205,7 +225,7 @@ private fun BottomBarAction(
         Icon(
             imageVector = icon,
             contentDescription = label,
-            tint = AxonixColors.TextPrimary,
+            tint = if (emphasized) Color.White else AxonixColors.Silver,
             modifier = Modifier.size(
                 when {
                     emphasized && compact -> 20.dp
