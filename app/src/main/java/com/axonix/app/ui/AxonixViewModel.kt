@@ -5,7 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.axonix.app.core.InstalledApp
 import com.axonix.app.core.PackageManagerHelper
-import com.axonix.app.core.ShizukuStatus
+import com.axonix.app.core.ShizukuConnectionState
+import com.axonix.app.core.ShizukuManager
 import com.axonix.app.core.SystemPermissions
 import com.axonix.app.data.AxonixRepository
 import com.axonix.app.data.GameEntry
@@ -36,6 +37,9 @@ data class AxonixUiState(
     val usageAccessGranted: Boolean = false,
     val notificationGranted: Boolean = false,
     val shizukuConnected: Boolean = false,
+    val shizukuState: ShizukuConnectionState = ShizukuConnectionState.NOT_RUNNING,
+    val shizukuIntroDecisionMade: Boolean = false,
+    val shizukuIntroPending: Boolean = false,
     val onboardingCompleted: Boolean = false,
 ) {
     val selectedGame: GameEntry?
@@ -47,6 +51,10 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
     private val appContext = application.applicationContext
     private val repository = AxonixRepository.getInstance(appContext)
 
+    init {
+        ShizukuManager.init(appContext)
+    }
+
     private data class LocalState(
         val searchQuery: String = "",
         val installedApps: List<InstalledApp> = emptyList(),
@@ -54,7 +62,6 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         val overlayGranted: Boolean = false,
         val usageAccessGranted: Boolean = false,
         val notificationGranted: Boolean = false,
-        val shizukuConnected: Boolean = false,
     )
 
     private data class LocalPermissions(
@@ -78,9 +85,17 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         selectedPackage = repository.state.value.selectedPackage,
         recent = repository.state.value.recent,
         onboardingCompleted = repository.state.value.onboardingCompleted,
+        shizukuState = ShizukuManager.state.value,
+        shizukuConnected = ShizukuManager.state.value == ShizukuConnectionState.CONNECTED,
+        shizukuIntroDecisionMade = repository.state.value.shizukuIntroDecisionMade,
+        shizukuIntroPending = repository.state.value.shizukuIntroPending,
     )
 
-    val uiState: StateFlow<AxonixUiState> = combine(repository.state, local) { repo, state ->
+    val uiState: StateFlow<AxonixUiState> = combine(
+        repository.state,
+        local,
+        ShizukuManager.state,
+    ) { repo, state, shizukuState ->
         AxonixUiState(
             games = repo.games,
             selectedPackage = repo.selectedPackage,
@@ -92,7 +107,10 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             overlayGranted = state.overlayGranted,
             usageAccessGranted = state.usageAccessGranted,
             notificationGranted = state.notificationGranted,
-            shizukuConnected = state.shizukuConnected,
+            shizukuConnected = shizukuState == ShizukuConnectionState.CONNECTED,
+            shizukuState = shizukuState,
+            shizukuIntroDecisionMade = repo.shizukuIntroDecisionMade,
+            shizukuIntroPending = repo.shizukuIntroPending,
             onboardingCompleted = repo.onboardingCompleted,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initialUiState)
@@ -115,6 +133,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onAppResumed() {
         viewModelScope.launch {
+            ShizukuManager.refresh()
             applyPermissions(readPermissions())
             val removed = withContext(Dispatchers.IO) {
                 repository.load()
@@ -128,6 +147,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     fun refreshSystemState() {
         viewModelScope.launch {
+            ShizukuManager.refresh()
             applyPermissions(readPermissions())
         }
     }
@@ -137,7 +157,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             overlay = SystemPermissions.hasOverlayPermission(appContext),
             usage = SystemPermissions.hasUsageAccess(appContext),
             notifications = SystemPermissions.hasNotificationPermission(appContext),
-            shizuku = ShizukuStatus.isConnected(),
+            shizuku = ShizukuManager.state.value == ShizukuConnectionState.CONNECTED,
         )
     }
 
@@ -147,7 +167,6 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
                 overlayGranted = permissions.overlay,
                 usageAccessGranted = permissions.usage,
                 notificationGranted = permissions.notifications,
-                shizukuConnected = permissions.shizuku,
             )
         }
     }
@@ -235,6 +254,28 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     fun completeOnboarding() {
         repository.completeOnboarding()
+        val connected = ShizukuManager.state.value == ShizukuConnectionState.CONNECTED
+        if (connected) {
+            repository.setShizukuIntroDecisionMade(true)
+        } else {
+            repository.setShizukuIntroPending(true)
+        }
+    }
+
+    fun refreshShizuku() {
+        viewModelScope.launch {
+            ShizukuManager.refresh()
+            applyPermissions(readPermissions())
+        }
+    }
+
+    fun requestShizukuPermission() {
+        ShizukuManager.requestPermission()
+    }
+
+    fun resolveShizukuIntro(accepted: Boolean) {
+        repository.setShizukuIntroDecisionMade(true)
+        repository.setShizukuIntroPending(false)
     }
 
     private fun launchGame(packageName: String) {

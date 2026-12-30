@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -112,6 +113,8 @@ fun CenterPanel(
 
 @Composable
 private fun ShizukuStatusIndicator(connected: Boolean, compact: Boolean) {
+    val mainText = if (connected) "Shizuku is connected." else "Shizuku: Not connected"
+    val subtitleText = if (connected) " " else "some features may not work"
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
@@ -127,14 +130,22 @@ private fun ShizukuStatusIndicator(connected: Boolean, compact: Boolean) {
             modifier = Modifier
                 .size(if (compact) 7.dp else 8.dp)
                 .clip(CircleShape)
-                .background(if (connected) AxonixColors.TextPrimary else AxonixColors.TextMuted),
+                .background(if (connected) Color(0xFF4CAF50) else AxonixColors.TextSecondary),
         )
-        Text(
-            text = if (connected) "Shizuku: Connected" else "Shizuku: Not connected",
-            color = AxonixColors.TextPrimary,
-            fontSize = if (compact) 11.sp else 12.sp,
-            maxLines = 1,
-        )
+        Column {
+            Text(
+                text = mainText,
+                color = if (connected) Color(0xFF4CAF50) else AxonixColors.TextPrimary,
+                fontSize = if (compact) 11.sp else 12.sp,
+                maxLines = 1,
+            )
+            Text(
+                text = subtitleText,
+                color = if (connected) Color.Transparent else AxonixColors.TextMuted,
+                fontSize = if (compact) 9.sp else 10.sp,
+                maxLines = 1,
+            )
+        }
     }
 }
 

@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ fun AxonixHomeScreen(
     onClearRecent: () -> Unit,
     onStartGame: () -> Unit,
     onSearchChange: (String) -> Unit,
+    onOpenShizuku: () -> Unit,
 ) {
     BoxWithConstraints(
         modifier = Modifier
@@ -117,19 +119,19 @@ fun AxonixHomeScreen(
             AxonixBottomBar(
                 compact = compact,
                 onStartGame = onStartGame,
-                onOpenAccount = { onNavigate(AxonixScreen.ACCOUNT) },
+                onOpenShizuku = onOpenShizuku,
                 onOpenSettings = { onNavigate(AxonixScreen.SETTINGS) },
             )
         }
     }
 }
 
-/** Fixed bottom bar with exactly three actions: Start Game, Account and Settings. */
+/** Fixed bottom bar with exactly three actions: Start Game, Shizuku and Settings. */
 @Composable
 private fun AxonixBottomBar(
     compact: Boolean,
     onStartGame: () -> Unit,
-    onOpenAccount: () -> Unit,
+    onOpenShizuku: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Column(
@@ -159,12 +161,12 @@ private fun AxonixBottomBar(
             )
             BottomBarAction(
                 modifier = Modifier.weight(1f),
-                icon = Icons.Outlined.Person,
-                label = "Account",
+                icon = Icons.Outlined.Security,
+                label = "Shizuku",
                 backgroundColor = AxonixColors.CardSecondary,
                 emphasized = false,
                 compact = compact,
-                onClick = onOpenAccount,
+                onClick = onOpenShizuku,
             )
             BottomBarAction(
                 modifier = Modifier.weight(1f),

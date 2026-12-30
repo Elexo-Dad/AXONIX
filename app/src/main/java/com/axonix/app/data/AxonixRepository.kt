@@ -31,6 +31,8 @@ data class LibraryState(
     val recent: List<RecentEntry> = emptyList(),
     val sessionActive: Boolean = false,
     val onboardingCompleted: Boolean = false,
+    val shizukuIntroDecisionMade: Boolean = false,
+    val shizukuIntroPending: Boolean = false,
 )
 
 /**
@@ -67,12 +69,25 @@ class AxonixRepository private constructor(context: Context) {
             .filter { entry -> games.any { it.packageName == entry.packageName } }
             .sortedByDescending { it.lastUsedAt }
         val onboardingCompleted = prefs.getBoolean(KEY_ONBOARDING, false)
+        var shizukuIntroDecisionMade = prefs.getBoolean(KEY_SHIZUKU_INTRO_DECISION, false)
+        val shizukuIntroPending = prefs.getBoolean(KEY_SHIZUKU_INTRO_PENDING, false)
+        // Existing installs already completed onboarding before this feature existed; do not
+        // interrupt them with the first-launch popup.
+        if (onboardingCompleted && !shizukuIntroDecisionMade && !shizukuIntroPending) {
+            shizukuIntroDecisionMade = true
+            try {
+                prefs.edit().putBoolean(KEY_SHIZUKU_INTRO_DECISION, true).commit()
+            } catch (_: Throwable) {
+            }
+        }
         _state.value = LibraryState(
             games = games,
             selectedPackage = selected,
             recent = recent,
             sessionActive = false,
             onboardingCompleted = onboardingCompleted,
+            shizukuIntroDecisionMade = shizukuIntroDecisionMade,
+            shizukuIntroPending = shizukuIntroPending,
         )
         loaded = true
     }
@@ -171,6 +186,25 @@ class AxonixRepository private constructor(context: Context) {
         _state.update { it.copy(sessionActive = active) }
     }
 
+    fun setShizukuIntroDecisionMade(value: Boolean) {
+        load()
+        try {
+            prefs.edit().putBoolean(KEY_SHIZUKU_INTRO_DECISION, value).commit()
+        } catch (_: Throwable) {
+        }
+        _state.update { it.copy(shizukuIntroDecisionMade = value) }
+        if (value) setShizukuIntroPending(false)
+    }
+
+    fun setShizukuIntroPending(value: Boolean) {
+        load()
+        try {
+            prefs.edit().putBoolean(KEY_SHIZUKU_INTRO_PENDING, value).commit()
+        } catch (_: Throwable) {
+        }
+        _state.update { it.copy(shizukuIntroPending = value) }
+    }
+
     private fun persist() {
         persistScope.launch {
             persistMutex.withLock {
@@ -252,6 +286,8 @@ class AxonixRepository private constructor(context: Context) {
         private const val KEY_RECENT = "recent_v1"
         private const val KEY_SELECTED = "selected_package_v1"
         private const val KEY_ONBOARDING = "onboarding_completed_v1"
+        private const val KEY_SHIZUKU_INTRO_DECISION = "shizuku_intro_decision_made"
+        private const val KEY_SHIZUKU_INTRO_PENDING = "shizuku_intro_pending_v1"
         private const val KEY_PACKAGE = "packageName"
         private const val KEY_NAME = "name"
         private const val KEY_LAST_USED = "lastUsedAt"

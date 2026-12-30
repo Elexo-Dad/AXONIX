@@ -2,6 +2,8 @@ package com.axonix.app.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +17,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.Text
 import com.axonix.app.ui.home.AxonixHomeScreen
+import com.axonix.app.ui.theme.AxonixColors
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.axonix.app.ui.screens.AccountScreen
 import com.axonix.app.ui.screens.AddGameScreen
 import com.axonix.app.ui.screens.DownloadsScreen
@@ -25,6 +31,7 @@ import com.axonix.app.ui.screens.MyGamesScreen
 import com.axonix.app.ui.screens.NotificationsScreen
 import com.axonix.app.ui.screens.PermissionOnboardingScreen
 import com.axonix.app.ui.screens.SettingsScreen
+import com.axonix.app.ui.screens.ShizukuSetupScreen
 import com.axonix.app.ui.screens.ToolsScreen
 
 enum class AxonixScreen {
@@ -34,6 +41,7 @@ enum class AxonixScreen {
     NOTIFICATIONS,
     SETTINGS,
     ACCOUNT,
+    SHIZUKU,
     TOOLS,
     DOWNLOADS,
     FEATURE,
@@ -97,6 +105,36 @@ fun AxonixApp() {
         return
     }
 
+    val showShizukuIntro = state.shizukuIntroPending && !state.shizukuIntroDecisionMade
+    if (showShizukuIntro) {
+        AlertDialog(
+            onDismissRequest = { },
+            containerColor = AxonixColors.CardSecondary,
+            titleContentColor = AxonixColors.TextPrimary,
+            textContentColor = AxonixColors.TextSecondary,
+            title = { Text(text = "AXONIX", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) },
+            text = {
+                androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                    Text(text = "Want to set up Shizuku?", color = AxonixColors.TextPrimary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                    Text(text = "Set up Shizuku to enable additional supported features in AXONIX.", color = AxonixColors.TextMuted, fontSize = 12.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.resolveShizukuIntro(true)
+                    go(AxonixScreen.SHIZUKU)
+                }) {
+                    Text(text = "Yes", color = AxonixColors.Orange, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.resolveShizukuIntro(false) }) {
+                    Text(text = "No", color = AxonixColors.TextSecondary)
+                }
+            },
+        )
+    }
+
     when (screen) {
         AxonixScreen.HOME -> AxonixHomeScreen(
             state = state,
@@ -113,6 +151,7 @@ fun AxonixApp() {
                 }
             },
             onSearchChange = viewModel::setSearchQuery,
+            onOpenShizuku = { go(AxonixScreen.SHIZUKU) },
         )
 
         AxonixScreen.ADD_GAME -> AddGameScreen(
@@ -139,6 +178,11 @@ fun AxonixApp() {
             onBack = { goBack() },
             onOpenSettings = { go(AxonixScreen.SETTINGS) },
             onOpenGameInfo = { go(AxonixScreen.GAME_INFO) },
+        )
+
+        AxonixScreen.SHIZUKU -> ShizukuSetupScreen(
+            viewModel = viewModel,
+            onBack = { goBack() },
         )
 
         AxonixScreen.TOOLS -> ToolsScreen(
