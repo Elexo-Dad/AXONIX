@@ -21,6 +21,7 @@ import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
 import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
 import com.axonix.app.R
 import kotlin.math.PI
 import kotlin.math.cos
@@ -83,18 +84,31 @@ class AxonixSplashView @JvmOverloads constructor(
         strokeJoin = Paint.Join.ROUND
     }
     private val basePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    // Oxanium ExtraBold for the AXONIX wordmark, loaded once from the bundled font.
+    private val wordTypeface: Typeface =
+        try {
+            ResourcesCompat.getFont(context, R.font.oxanium_extrabold)
+                ?: Typeface.create("sans-serif-black", Typeface.NORMAL)
+        } catch (_: Throwable) {
+            Typeface.create("sans-serif-black", Typeface.NORMAL)
+        }
+
+    // Subtle forward slant matches the selected hero headings in the Compose UI.
     private val wordPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        typeface = wordTypeface
+        textSkewX = -0.16f
     }
     private val wordGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        typeface = wordTypeface
+        textSkewX = -0.16f
         color = ORANGE
     }
     private val wordSweepPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        typeface = Typeface.create("sans-serif-black", Typeface.NORMAL)
+        typeface = wordTypeface
+        textSkewX = -0.16f
         color = 0xFFFFE0C4.toInt()
     }
     private val logoPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
