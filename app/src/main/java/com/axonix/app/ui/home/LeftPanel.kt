@@ -1,19 +1,21 @@
 package com.axonix.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -36,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.axonix.app.ui.components.AxonixSearchField
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 
 private data class NavItem(val label: String, val icon: ImageVector)
 
@@ -93,16 +97,17 @@ fun LeftPanel(
 private fun BrandHeader(onClick: () -> Unit) {
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(CyberShapes.Chip)
             .clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Angular orange brand slash.
         Box(
             modifier = Modifier
-                .width(4.dp)
+                .width(5.dp)
                 .height(24.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(AxonixColors.Orange),
+                .clip(CutCornerShape(topStart = 4.dp, bottomEnd = 4.dp))
+                .background(CyberBrushes.Orange),
         )
         Spacer(Modifier.width(8.dp))
         Text(
@@ -116,8 +121,8 @@ private fun BrandHeader(onClick: () -> Unit) {
         Spacer(Modifier.width(6.dp))
         Box(
             modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
+                .size(7.dp)
+                .clip(CutCornerShape(topStart = 3.dp, bottomEnd = 3.dp))
                 .background(AxonixColors.Orange),
         )
     }
@@ -126,11 +131,13 @@ private fun BrandHeader(onClick: () -> Unit) {
 @Composable
 private fun ProfileCard(compact: Boolean, onClick: () -> Unit) {
     val avatarSize = if (compact) 34.dp else 40.dp
+    val avatarShape = CutCornerShape(topStart = 11.dp, topEnd = 3.dp, bottomEnd = 11.dp, bottomStart = 3.dp)
+    val chevronShape = CyberShapes.Chip
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(CyberShapes.panel(16.dp))
             .clickable(onClick = onClick),
     ) {
         PanelCard(
@@ -145,14 +152,15 @@ private fun ProfileCard(compact: Boolean, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(avatarSize)
-                        .clip(CircleShape)
-                        .background(AxonixColors.SurfaceRaised),
+                        .clip(avatarShape)
+                        .background(AxonixColors.SurfaceRaised)
+                        .border(1.dp, CyberBrushes.Metallic, avatarShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Person,
                         contentDescription = "Avatar",
-                        tint = AxonixColors.TextSecondary,
+                        tint = AxonixColors.Silver,
                         modifier = Modifier.size(if (compact) 18.dp else 22.dp),
                     )
                 }
@@ -176,8 +184,9 @@ private fun ProfileCard(compact: Boolean, onClick: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(30.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(AxonixColors.Orange),
+                        .clip(chevronShape)
+                        .background(CyberBrushes.Orange)
+                        .border(1.dp, CyberBrushes.OrangeBevel, chevronShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -216,23 +225,42 @@ private fun NavigationMenu(
                 "Downloads" -> onOpenDownloads
                 else -> onHome
             }
+            val shape = CyberShapes.Tile
             Row(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) AxonixColors.Orange else AxonixColors.CardPrimary)
-                    .clickable(onClick = onClick)
-                    .padding(horizontal = 10.dp),
+                    .clip(shape)
+                    .background(if (selected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
+                    .then(
+                        if (selected) {
+                            Modifier.border(1.dp, AxonixColors.Orange, shape)
+                        } else {
+                            Modifier.border(1.dp, CyberBrushes.Metallic, shape)
+                        },
+                    )
+                    .clickable(onClick = onClick),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (selected) {
+                    // Illuminated orange edge bar marks the active destination.
+                    Box(
+                        modifier = Modifier
+                            .width(3.dp)
+                            .fillMaxHeight()
+                            .background(AxonixColors.Orange),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                } else {
+                    Spacer(Modifier.width(10.dp))
+                }
                 Icon(
                     imageVector = item.icon,
                     contentDescription = item.label,
-                    tint = if (selected) AxonixColors.TextPrimary else AxonixColors.TextSecondary,
+                    tint = if (selected) AxonixColors.Orange else AxonixColors.Silver,
                     modifier = Modifier.size(if (compact) 17.dp else 19.dp),
                 )
+                Spacer(Modifier.width(10.dp))
                 Text(
                     text = item.label,
                     color = if (selected) AxonixColors.TextPrimary else AxonixColors.TextSecondary,

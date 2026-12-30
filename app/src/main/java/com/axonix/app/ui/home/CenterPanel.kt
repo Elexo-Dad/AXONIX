@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,7 +24,6 @@ import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerSnapDistance
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.Icon
@@ -40,10 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.data.GameEntry
@@ -52,6 +53,8 @@ import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -94,8 +97,9 @@ fun CenterPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
-        ShizukuStatusIndicator(connected = state.shizukuConnected, compact = compact)
-        GameLibraryCard(
+        // Dedicated Shizuku status board slot. It never overlaps the header or the library panel.
+        ShizukuStatusBoard(connected = state.shizukuConnected, compact = compact)
+        GameLibraryHexCore(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -111,48 +115,113 @@ fun CenterPanel(
     }
 }
 
+/**
+ * Dedicated Shizuku status board.
+ *
+ * The indicator and both text elements sit on one horizontal line and are vertically centered.
+ * Disconnected: silver indicator, white main text, muted silver helper text to the right.
+ * Connected: green indicator and green main text only.
+ */
 @Composable
-private fun ShizukuStatusIndicator(connected: Boolean, compact: Boolean) {
+private fun ShizukuStatusBoard(connected: Boolean, compact: Boolean) {
     val mainText = if (connected) "Shizuku is connected." else "Shizuku: Not connected"
-    val subtitleText = if (connected) " " else "some features may not work"
+    val mainColor = if (connected) AxonixColors.ShizukuGreen else AxonixColors.TextPrimary
+    val dotColor = if (connected) AxonixColors.ShizukuGreen else AxonixColors.Silver
+    val shape = CyberShapes.Board
+
     Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
+            .fillMaxWidth()
+            .heightIn(min = if (compact) 28.dp else 34.dp)
+            .clip(shape)
             .background(AxonixColors.CardPrimary)
-            .padding(
-                horizontal = if (compact) 10.dp else 12.dp,
-                vertical = if (compact) 5.dp else 6.dp,
-            ),
+            .border(1.dp, CyberBrushes.Metallic, shape)
+            .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(if (compact) 7.dp else 8.dp)
                 .clip(CircleShape)
-                .background(if (connected) Color(0xFF4CAF50) else AxonixColors.TextSecondary),
+                .background(dotColor),
         )
-        Column {
+        Spacer(Modifier.width(if (compact) 7.dp else 8.dp))
+        Text(
+            text = mainText,
+            color = mainColor,
+            style = AxonixTextStyles.BodyMedium,
+            fontSize = if (compact) 11.sp else 12.sp,
+            maxLines = 1,
+            softWrap = false,
+        )
+        if (!connected) {
+            Spacer(Modifier.width(8.dp))
             Text(
-                text = mainText,
-                color = if (connected) Color(0xFF4CAF50) else AxonixColors.TextPrimary,
-                style = AxonixTextStyles.BodyMedium,
-                fontSize = if (compact) 11.sp else 12.sp,
-                maxLines = 1,
-            )
-            Text(
-                text = subtitleText,
-                color = if (connected) Color.Transparent else AxonixColors.TextMuted,
+                text = "some features may not work",
+                color = AxonixColors.TextMuted,
                 style = AxonixTextStyles.Body,
                 fontSize = if (compact) 9.sp else 10.sp,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
     }
 }
 
+/**
+ * Layered hexagonal metallic core frame for the Game Library panel.
+ * Outer metallic frame, orange illuminated inner edge, dark inner surface.
+ */
 @Composable
-private fun GameLibraryCard(
+private fun HexCoreFrame(
+    modifier: Modifier = Modifier,
+    contentPadding: Dp = 12.dp,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = CyberShapes.Hex
+    Box(modifier = modifier) {
+        // Layer 1: outer metallic frame.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(shape)
+                .background(AxonixColors.CardPrimary)
+                .border(2.dp, CyberBrushes.Metallic, shape),
+        )
+        // Layer 2: dark metallic surface with an orange illuminated edge.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(3.dp)
+                .clip(shape)
+                .background(CyberBrushes.DarkSurface)
+                .border(1.dp, CyberBrushes.OrangeEdge, shape),
+        )
+        // Layer 3: inner dark surface.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(5.dp)
+                .clip(shape)
+                .background(AxonixColors.CardPrimary)
+                .border(1.dp, AxonixColors.BorderSubtle, shape),
+        )
+        // Content is padded further than the frame so it never touches the hexagon edges.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .padding(
+                    horizontal = contentPadding + 10.dp,
+                    vertical = contentPadding,
+                ),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun GameLibraryHexCore(
     modifier: Modifier = Modifier,
     compact: Boolean,
     allGames: List<GameEntry>,
@@ -174,106 +243,111 @@ private fun GameLibraryCard(
         }
     }
 
-    PanelCard(
+    HexCoreFrame(
         modifier = modifier,
-        cornerRadius = 20.dp,
-        contentPadding = if (compact) 10.dp else 14.dp,
+        contentPadding = if (compact) 10.dp else 12.dp,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "GAME LIBRARY",
-                    color = AxonixColors.Orange,
-                    style = AxonixTextStyles.SectionHeading,
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    letterSpacing = 1.sp,
-                    maxLines = 1,
-                )
-                if (allGames.isNotEmpty()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (allGames.size == 1) "1 game" else "${allGames.size} games",
-                        color = AxonixColors.TextMuted,
-                        style = AxonixTextStyles.Technical,
+                        text = "GAME LIBRARY",
+                        color = AxonixColors.Orange,
+                        style = AxonixTextStyles.SectionHeading,
                         fontSize = if (compact) 9.sp else 10.sp,
+                        letterSpacing = 1.5.sp,
                         maxLines = 1,
                     )
-                }
-            }
-            if (allGames.isNotEmpty()) {
-                Text(
-                    text = "Manage",
-                    color = AxonixColors.TextSecondary,
-                    style = AxonixTextStyles.Navigation,
-                    fontSize = if (compact) 10.sp else 11.sp,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onManage)
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    modifier = Modifier
-                        .size(if (compact) 26.dp else 30.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(AxonixColors.Orange)
-                        .clickable(onClick = onAddGame),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = "Add Game",
-                        tint = AxonixColors.TextPrimary,
-                        modifier = Modifier.size(if (compact) 16.dp else 18.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .clipToBounds(),
-        ) {
-            when {
-                allGames.isEmpty() -> EmptyLibraryState(compact = compact, onAddGame = onAddGame)
-
-                visibleGames.isEmpty() -> Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "No games match your search.",
-                        color = AxonixColors.TextMuted,
-                        style = AxonixTextStyles.Body,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                    )
-                }
-
-                else -> {
-                    // Keep the selected game inside the displayed list so the border, the name
-                    // and the Start Game action all point at the same game.
-                    LaunchedEffect(visibleGames, selectedPackage) {
-                        if (visibleGames.none { it.packageName == selectedPackage }) {
-                            onSelectGame(visibleGames.first().packageName)
-                        }
+                    if (allGames.isNotEmpty()) {
+                        Text(
+                            text = if (allGames.size == 1) "1 game" else "${allGames.size} games",
+                            color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Technical,
+                            fontSize = if (compact) 9.sp else 10.sp,
+                            maxLines = 1,
+                        )
                     }
-                    val selectedIndex = visibleGames
-                        .indexOfFirst { it.packageName == selectedPackage }
-                        .let { if (it >= 0) it else 0 }
-                    GameCarousel(
-                        games = visibleGames,
-                        selectedIndex = selectedIndex,
-                        onSelectIndex = { index ->
-                            visibleGames.getOrNull(index)?.let { onSelectGame(it.packageName) }
-                        },
-                        compact = compact,
+                }
+                if (allGames.isNotEmpty()) {
+                    val chipShape = CyberShapes.Chip
+                    Text(
+                        text = "Manage",
+                        color = AxonixColors.Silver,
+                        style = AxonixTextStyles.Navigation,
+                        fontSize = if (compact) 10.sp else 11.sp,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(chipShape)
+                            .background(AxonixColors.CardSecondary)
+                            .border(1.dp, CyberBrushes.Metallic, chipShape)
+                            .clickable(onClick = onManage)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) 26.dp else 30.dp)
+                            .clip(chipShape)
+                            .background(CyberBrushes.Orange)
+                            .border(1.dp, CyberBrushes.OrangeBevel, chipShape)
+                            .clickable(onClick = onAddGame),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = "Add Game",
+                            tint = AxonixColors.TextPrimary,
+                            modifier = Modifier.size(if (compact) 16.dp else 18.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(if (compact) 4.dp else 6.dp))
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clipToBounds(),
+            ) {
+                when {
+                    allGames.isEmpty() -> EmptyLibraryState(compact = compact, onAddGame = onAddGame)
+
+                    visibleGames.isEmpty() -> Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "No games match your search.",
+                            color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Body,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+
+                    else -> {
+                        // Keep the selected game inside the displayed list so the border, the name
+                        // and the Start Game action all point at the same game.
+                        LaunchedEffect(visibleGames, selectedPackage) {
+                            if (visibleGames.none { it.packageName == selectedPackage }) {
+                                onSelectGame(visibleGames.first().packageName)
+                            }
+                        }
+                        val selectedIndex = visibleGames
+                            .indexOfFirst { it.packageName == selectedPackage }
+                            .let { if (it >= 0) it else 0 }
+                        GameCarousel(
+                            games = visibleGames,
+                            selectedIndex = selectedIndex,
+                            onSelectIndex = { index ->
+                                visibleGames.getOrNull(index)?.let { onSelectGame(it.packageName) }
+                            },
+                            compact = compact,
+                        )
+                    }
                 }
             }
         }
@@ -282,6 +356,7 @@ private fun GameLibraryCard(
 
 @Composable
 private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
+    val shape = CyberShapes.Button
     Column(
         modifier = Modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -299,8 +374,9 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
         }
         Row(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
-                .background(AxonixColors.Orange)
+                .clip(shape)
+                .background(CyberBrushes.Orange)
+                .border(1.dp, CyberBrushes.OrangeBevel, shape)
                 .clickable(onClick = onAddGame)
                 .padding(
                     horizontal = if (compact) 18.dp else 24.dp,
@@ -386,6 +462,12 @@ private fun GameCarouselPager(
         val iconAreaHeight = (maxHeight - nameBlock).coerceAtLeast(32.dp)
         val selectedSize = minOf(maxWidth * 0.20f, iconAreaHeight - 4.dp).coerceAtLeast(32.dp)
         val nameMaxWidth = maxWidth * 0.42f
+
+        // Angular tile shape and matching selection frame shape.
+        val tileCut = selectedSize * 0.17f
+        val tileShape = remember(tileCut) { CyberShapes.tile(tileCut) }
+        val frameShape = tileShape
+        val haloShape = remember(tileCut) { CyberShapes.tile(tileCut + 4.dp) }
 
         // Start in the middle of the virtual range, aligned to the selected game.
         val initialPage = remember {
@@ -473,8 +555,13 @@ private fun GameCarouselPager(
                                 else -> 0.3f
                             }
                         }
-                        .clip(RoundedCornerShape(selectedSize * 0.26f))
+                        .clip(tileShape)
                         .background(if (isSelected) AxonixColors.SurfaceRaised else AxonixColors.CardPrimary)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) AxonixColors.Orange.copy(alpha = 0.55f) else AxonixColors.BorderSubtle,
+                            shape = tileShape,
+                        )
                         .clickable(enabled = count > 1 && !isSelected) {
                             scope.launch { pagerState.animateScrollToPage(page) }
                         },
@@ -491,9 +578,9 @@ private fun GameCarouselPager(
             }
         }
 
-        // Fixed selection frame. It belongs to the viewport, not to any game card, so it stays
-        // at the exact horizontal center while the pager scrolls underneath. It has no pointer
-        // input, so it never blocks swipes.
+        // Fixed angular selection frame. It belongs to the viewport, not to any game card, so it
+        // stays at the exact horizontal center while the pager scrolls underneath. It has no
+        // pointer input, so it never blocks swipes or taps.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -501,37 +588,61 @@ private fun GameCarouselPager(
                 .height(iconAreaHeight),
             contentAlignment = Alignment.Center,
         ) {
+            // Metallic outer bevel detail.
+            Box(
+                modifier = Modifier
+                    .size(selectedSize + 8.dp)
+                    .border(1.dp, CyberBrushes.Metallic, haloShape),
+            )
+            // Subtle orange illumination halo.
+            Box(
+                modifier = Modifier
+                    .size(selectedSize + 4.dp)
+                    .border(1.dp, AxonixColors.Orange.copy(alpha = 0.35f), haloShape),
+            )
+            // Main illuminated orange selection frame.
             Box(
                 modifier = Modifier
                     .size(selectedSize)
-                    .border(
-                        width = 2.dp,
-                        color = AxonixColors.Orange,
-                        shape = RoundedCornerShape(selectedSize * 0.26f),
-                    ),
+                    .border(2.dp, CyberBrushes.Orange, frameShape),
             )
         }
 
-        // The name comes from the game inside the fixed frame.
+        // The name comes from the game inside the fixed frame, in an angular label background.
         val selectedName = games[circularIndex(centeredPage, count)].name
-        Text(
-            text = selectedName,
-            color = AxonixColors.Orange,
-            style = AxonixTextStyles.FeaturedTitle,
-            fontSize = if (compact) 10.sp else 12.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+        val labelShape = CyberShapes.Chip
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .width(nameMaxWidth)
                 .height(nameBlock),
-        )
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(labelShape)
+                    .background(AxonixColors.CardPrimary)
+                    .border(1.dp, CyberBrushes.Metallic, labelShape)
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = selectedName,
+                    color = AxonixColors.Orange,
+                    style = AxonixTextStyles.FeaturedTitle,
+                    fontSize = if (compact) 10.sp else 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
     }
 }
 
 @Composable
 private fun QuickShortcutSection(compact: Boolean, onOpenFeature: (ToolFeature) -> Unit) {
+    val shape = CyberShapes.tile(10.dp)
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
@@ -540,8 +651,9 @@ private fun QuickShortcutSection(compact: Boolean, onOpenFeature: (ToolFeature) 
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(shape)
                     .background(AxonixColors.CardSecondary)
+                    .border(1.dp, CyberBrushes.Metallic, shape)
                     .clickable { onOpenFeature(feature) }
                     .padding(
                         vertical = if (compact) 8.dp else 12.dp,
@@ -553,7 +665,7 @@ private fun QuickShortcutSection(compact: Boolean, onOpenFeature: (ToolFeature) 
                 Icon(
                     imageVector = feature.icon,
                     contentDescription = feature.label,
-                    tint = AxonixColors.TextPrimary,
+                    tint = AxonixColors.Orange,
                     modifier = Modifier.size(if (compact) 18.dp else 22.dp),
                 )
                 Spacer(Modifier.height(if (compact) 3.dp else 6.dp))

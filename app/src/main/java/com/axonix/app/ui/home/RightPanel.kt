@@ -1,6 +1,7 @@
 package com.axonix.app.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -25,7 +26,6 @@ import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,9 +47,12 @@ import com.axonix.app.data.RecentEntry
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
+import com.axonix.app.ui.components.AxonixButton
 import com.axonix.app.ui.formatRelativeTime
 import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
+import com.axonix.app.ui.theme.CyberBrushes
+import com.axonix.app.ui.theme.CyberShapes
 import kotlinx.coroutines.delay
 
 private data class RecentDisplay(
@@ -191,10 +195,12 @@ private fun ToolButton(
     compact: Boolean,
     onClick: () -> Unit,
 ) {
+    val shape = CyberShapes.Tile
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(shape)
             .background(AxonixColors.SurfaceRaised)
+            .border(1.dp, CyberBrushes.Metallic, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 4.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -203,7 +209,7 @@ private fun ToolButton(
         Icon(
             imageVector = tool.icon,
             contentDescription = tool.label,
-            tint = AxonixColors.TextPrimary,
+            tint = AxonixColors.Silver,
             modifier = Modifier.size(if (compact) 16.dp else 20.dp),
         )
         Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
@@ -246,6 +252,7 @@ private fun RecentActivityPanel(
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
+            shape = CyberShapes.Dialog,
             containerColor = AxonixColors.CardSecondary,
             titleContentColor = AxonixColors.TextPrimary,
             textContentColor = AxonixColors.TextSecondary,
@@ -264,29 +271,24 @@ private fun RecentActivityPanel(
                 )
             },
             confirmButton = {
-                TextButton(
+                AxonixButton(
+                    label = "Clear",
                     onClick = {
                         showClearDialog = false
                         onClearRecent()
                     },
-                ) {
-                    Text(
-                        text = "Clear",
-                        color = AxonixColors.Orange,
-                        style = AxonixTextStyles.Button,
-                        fontSize = 12.sp,
-                    )
-                }
+                    height = 34.dp,
+                    textSize = 12.sp,
+                )
             },
             dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) {
-                    Text(
-                        text = "Cancel",
-                        color = AxonixColors.TextSecondary,
-                        style = AxonixTextStyles.Navigation,
-                        fontSize = 12.sp,
-                    )
-                }
+                AxonixButton(
+                    label = "Cancel",
+                    onClick = { showClearDialog = false },
+                    height = 34.dp,
+                    filled = false,
+                    textSize = 12.sp,
+                )
             },
         )
     }
@@ -328,14 +330,15 @@ private fun RecentActivityPanel(
                 Box(
                     modifier = Modifier
                         .size(if (compact) 28.dp else 34.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(AxonixColors.SurfaceRaised),
+                        .clip(CyberShapes.PanelSmall)
+                        .background(AxonixColors.SurfaceRaised)
+                        .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.SportsEsports,
                         contentDescription = null,
-                        tint = AxonixColors.TextMuted,
+                        tint = AxonixColors.Silver,
                         modifier = Modifier.size(if (compact) 15.dp else 18.dp),
                     )
                 }
@@ -389,10 +392,11 @@ private fun RecentGameEntry(
     compact: Boolean,
     onClick: () -> Unit,
 ) {
+    val itemShape = CutCornerShape(topStart = 8.dp, topEnd = 2.dp, bottomEnd = 8.dp, bottomStart = 2.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(itemShape)
             .clickable(onClick = onClick)
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -401,8 +405,9 @@ private fun RecentGameEntry(
         Box(
             modifier = Modifier
                 .size(if (compact) 28.dp else 34.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(AxonixColors.SurfaceRaised),
+                .clip(CyberShapes.PanelSmall)
+                .background(AxonixColors.SurfaceRaised)
+                .border(1.dp, CyberBrushes.Metallic, CyberShapes.PanelSmall),
             contentAlignment = Alignment.Center,
         ) {
             AppIcon(
