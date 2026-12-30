@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.axonix.app.ui.components.AxonixSearchField
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 private data class NavItem(val label: String, val icon: ImageVector)
 
@@ -107,7 +108,7 @@ private fun BrandHeader(onClick: () -> Unit) {
         Text(
             text = "AXONIX",
             color = AxonixColors.TextPrimary,
-            fontWeight = FontWeight.ExtraBold,
+            style = AxonixTextStyles.HeroItalic,
             fontSize = 22.sp,
             letterSpacing = 3.sp,
             maxLines = 1,
@@ -159,7 +160,7 @@ private fun ProfileCard(compact: Boolean, onClick: () -> Unit) {
                     Text(
                         text = "Guest User",
                         color = AxonixColors.TextPrimary,
-                        fontWeight = FontWeight.Bold,
+                        style = AxonixTextStyles.SectionHeading,
                         fontSize = 13.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -167,6 +168,7 @@ private fun ProfileCard(compact: Boolean, onClick: () -> Unit) {
                     Text(
                         text = "ID: 100001",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Technical,
                         fontSize = 11.sp,
                         maxLines = 1,
                     )
@@ -235,7 +237,9 @@ private fun NavigationMenu(
                     text = item.label,
                     color = if (selected) AxonixColors.TextPrimary else AxonixColors.TextSecondary,
                     fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    style = AxonixTextStyles.Navigation.copy(
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

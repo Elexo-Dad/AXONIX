@@ -40,6 +40,7 @@ import com.axonix.app.ui.AxonixScreen
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun AxonixHomeScreen(
@@ -218,7 +219,9 @@ private fun BottomBarAction(
         Text(
             text = label,
             color = AxonixColors.TextPrimary,
-            fontWeight = if (emphasized) FontWeight.Bold else FontWeight.Medium,
+            style = AxonixTextStyles.Navigation.copy(
+                fontWeight = if (emphasized) FontWeight.Bold else FontWeight.SemiBold,
+            ),
             fontSize = when {
                 emphasized && compact -> 13.sp
                 emphasized -> 15.sp
