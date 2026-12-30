@@ -37,7 +37,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -49,6 +48,7 @@ import com.axonix.app.ui.ToolFeature
 import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.formatRelativeTime
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 import kotlinx.coroutines.delay
 
 private data class RecentDisplay(
@@ -150,7 +150,7 @@ private fun GameToolsPanel(
         Text(
             text = "Game Tools",
             color = AxonixColors.TextPrimary,
-            fontWeight = FontWeight.Bold,
+            style = AxonixTextStyles.SectionHeading,
             fontSize = if (compact) 14.sp else 15.sp,
             maxLines = 1,
         )
@@ -210,6 +210,7 @@ private fun ToolButton(
         Text(
             text = tool.label,
             color = AxonixColors.TextSecondary,
+            style = AxonixTextStyles.Navigation,
             fontSize = if (compact) 9.sp else 10.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -251,13 +252,14 @@ private fun RecentActivityPanel(
             title = {
                 Text(
                     text = "Clear recent history?",
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = 15.sp,
                 )
             },
             text = {
                 Text(
                     text = "All recent game entries will be deleted. This cannot be undone.",
+                    style = AxonixTextStyles.Body,
                     fontSize = 12.sp,
                 )
             },
@@ -271,7 +273,7 @@ private fun RecentActivityPanel(
                     Text(
                         text = "Clear",
                         color = AxonixColors.Orange,
-                        fontWeight = FontWeight.Bold,
+                        style = AxonixTextStyles.Button,
                         fontSize = 12.sp,
                     )
                 }
@@ -281,7 +283,7 @@ private fun RecentActivityPanel(
                     Text(
                         text = "Cancel",
                         color = AxonixColors.TextSecondary,
-                        fontWeight = FontWeight.Medium,
+                        style = AxonixTextStyles.Navigation,
                         fontSize = 12.sp,
                     )
                 }
@@ -303,7 +305,7 @@ private fun RecentActivityPanel(
             Text(
                 text = "Recent",
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
+                style = AxonixTextStyles.SectionHeading,
                 fontSize = if (compact) 14.sp else 15.sp,
                 maxLines = 1,
                 modifier = Modifier.weight(1f),
@@ -341,13 +343,14 @@ private fun RecentActivityPanel(
                     Text(
                         text = "No recent games",
                         color = AxonixColors.TextSecondary,
-                        fontWeight = FontWeight.Medium,
+                        style = AxonixTextStyles.BodyMedium,
                         fontSize = if (compact) 11.sp else 12.sp,
                         maxLines = 1,
                     )
                     Text(
                         text = "Launch a game to see it here.",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = if (compact) 9.sp else 10.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -414,7 +417,7 @@ private fun RecentGameEntry(
             Text(
                 text = item.label,
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Medium,
+                style = AxonixTextStyles.BodyMedium,
                 fontSize = if (compact) 11.sp else 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -422,6 +425,7 @@ private fun RecentGameEntry(
             Text(
                 text = formatRelativeTime(item.lastUsedAt, now),
                 color = AxonixColors.TextMuted,
+                style = AxonixTextStyles.Technical,
                 fontSize = if (compact) 9.sp else 10.sp,
                 maxLines = 1,
             )

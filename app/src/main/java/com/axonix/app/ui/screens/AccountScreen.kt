@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +40,7 @@ import com.axonix.app.ui.components.AppIcon
 import com.axonix.app.ui.components.ScreenTopBar
 import com.axonix.app.ui.home.PanelCard
 import com.axonix.app.ui.theme.AxonixColors
+import com.axonix.app.ui.theme.AxonixTextStyles
 
 @Composable
 fun AccountScreen(
@@ -100,12 +100,13 @@ fun AccountScreen(
                         Text(
                             text = "Guest User",
                             color = AxonixColors.TextPrimary,
-                            fontWeight = FontWeight.Bold,
+                            style = AxonixTextStyles.SectionHeading,
                             fontSize = 16.sp,
                         )
                         Text(
                             text = "ID: 100001",
                             color = AxonixColors.TextMuted,
+                            style = AxonixTextStyles.Technical,
                             fontSize = 12.sp,
                         )
                     }
@@ -114,6 +115,7 @@ fun AccountScreen(
                 Text(
                     text = "Local guest profile. No account is created or uploaded.",
                     color = AxonixColors.TextMuted,
+                    style = AxonixTextStyles.Body,
                     fontSize = 11.sp,
                     lineHeight = 15.sp,
                 )
@@ -142,12 +144,13 @@ fun AccountScreen(
                             Text(
                                 text = "Selected game",
                                 color = AxonixColors.TextMuted,
+                                style = AxonixTextStyles.Body,
                                 fontSize = 9.sp,
                             )
                             Text(
                                 text = selected.name,
                                 color = AxonixColors.TextPrimary,
-                                fontWeight = FontWeight.Medium,
+                                style = AxonixTextStyles.BodyMedium,
                                 fontSize = 12.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -158,6 +161,7 @@ fun AccountScreen(
                     Text(
                         text = "No game selected",
                         color = AxonixColors.TextMuted,
+                        style = AxonixTextStyles.Body,
                         fontSize = 11.sp,
                     )
                 }
@@ -172,7 +176,7 @@ fun AccountScreen(
                 Text(
                     text = "Game Controls",
                     color = AxonixColors.TextPrimary,
-                    fontWeight = FontWeight.Bold,
+                    style = AxonixTextStyles.SectionHeading,
                     fontSize = 14.sp,
                 )
                 Spacer(Modifier.height(8.dp))
@@ -248,13 +252,14 @@ private fun AccountActionRow(
             Text(
                 text = title,
                 color = AxonixColors.TextPrimary,
-                fontWeight = FontWeight.Bold,
+                style = AxonixTextStyles.SectionHeading,
                 fontSize = 12.sp,
                 maxLines = 1,
             )
             Text(
                 text = subtitle,
                 color = AxonixColors.TextMuted,
+                style = AxonixTextStyles.Body,
                 fontSize = 10.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
