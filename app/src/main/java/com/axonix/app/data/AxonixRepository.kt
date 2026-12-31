@@ -205,6 +205,26 @@ class AxonixRepository private constructor(context: Context) {
         _state.update { it.copy(shizukuIntroPending = value) }
     }
 
+    /** Replaces stored game labels with fresh PackageManager labels, keyed by package. */
+    fun updateGameNames(names: Map<String, String>) {
+        if (names.isEmpty()) return
+        load()
+        var changed = false
+        _state.update { current ->
+            val updated = current.games.map { game ->
+                val fresh = names[game.packageName]
+                if (fresh != null && fresh.isNotBlank() && fresh != game.name) {
+                    changed = true
+                    game.copy(name = fresh)
+                } else {
+                    game
+                }
+            }
+            if (changed) current.copy(games = updated) else current
+        }
+        if (changed) persist()
+    }
+
     private fun persist() {
         persistScope.launch {
             persistMutex.withLock {

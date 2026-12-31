@@ -37,6 +37,7 @@ data class AxonixUiState(
     val overlayGranted: Boolean = false,
     val usageAccessGranted: Boolean = false,
     val notificationGranted: Boolean = false,
+    val writeSettingsGranted: Boolean = false,
     val shizukuConnected: Boolean = false,
     val shizukuState: ShizukuConnectionState = ShizukuConnectionState.NOT_RUNNING,
     val shizukuIntroDecisionMade: Boolean = false,
@@ -63,12 +64,14 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         val overlayGranted: Boolean = false,
         val usageAccessGranted: Boolean = false,
         val notificationGranted: Boolean = false,
+        val writeSettingsGranted: Boolean = false,
     )
 
     private data class LocalPermissions(
         val overlay: Boolean,
         val usage: Boolean,
         val notifications: Boolean,
+        val writeSettings: Boolean,
         val shizuku: Boolean,
     )
 
@@ -79,6 +82,8 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
 
     private val local = MutableStateFlow(LocalState())
 
+    // The repository is loaded synchronously, so the first frame already has the real
+    // onboarding state. This prevents the Permission Setup screen from flashing on launch.
     private val initialUiState = AxonixUiState(
         games = repository.state.value.games,
         selectedPackage = repository.state.value.selectedPackage,
@@ -106,6 +111,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             overlayGranted = state.overlayGranted,
             usageAccessGranted = state.usageAccessGranted,
             notificationGranted = state.notificationGranted,
+            writeSettingsGranted = state.writeSettingsGranted,
             shizukuConnected = shizukuState == ShizukuConnectionState.CONNECTED,
             shizukuState = shizukuState,
             shizukuIntroDecisionMade = repo.shizukuIntroDecisionMade,
@@ -121,7 +127,9 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val removed = withContext(Dispatchers.IO) {
                 repository.load()
-                pruneMissingGames()
+                val missing = pruneMissingGames()
+                refreshStoredLabels()
+                missing
             }
             applyPermissions(readPermissions())
             if (removed.isNotEmpty()) {
@@ -150,6 +158,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
             overlay = SystemPermissions.hasOverlayPermission(appContext),
             usage = SystemPermissions.hasUsageAccess(appContext),
             notifications = SystemPermissions.hasNotificationPermission(appContext),
+            writeSettings = SystemPermissions.hasWriteSettingsPermission(appContext),
             shizuku = ShizukuManager.state.value == ShizukuConnectionState.CONNECTED,
         )
     }
@@ -160,10 +169,23 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
                 overlayGranted = permissions.overlay,
                 usageAccessGranted = permissions.usage,
                 notificationGranted = permissions.notifications,
+                writeSettingsGranted = permissions.writeSettings,
             )
         }
     }
 
+    /**
+     * Re-reads every library game's label from PackageManager so a stored label can never
+     * show the name of a different app. Must run on an IO dispatcher.
+     */
+    private fun refreshStoredLabels() {
+        val labels = repository.state.value.games.mapNotNull { game ->
+            PackageManagerHelper.getLabel(appContext, game.packageName)?.let { game.packageName to it }
+        }.toMap()
+        repository.updateGameNames(labels)
+    }
+
+    /** Removes games whose package is no longer installed. Must run on an IO dispatcher. */
     private fun pruneMissingGames(): List<String> {
         val missing = repository.state.value.games
             .filter { !PackageManagerHelper.isInstalled(appContext, it.packageName) }
@@ -227,6 +249,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
         repository.selectGame(packageName)
     }
 
+    /** Single entry point for launching a game. Only the Start Game button calls this. */
     fun startSelectedGame() {
         val repo = repository.state.value
         val selected = repo.games
@@ -283,6 +306,7 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
                 val launchError = PackageManagerHelper.launchApp(appContext, packageName)
                 if (launchError == null) {
                     repository.recordRecent(packageName, System.currentTimeMillis())
+                    // Start the floating game booster overlay for the launched game.
                     if (SystemPermissions.hasOverlayPermission(appContext)) {
                         GameBoosterOverlayService.start(appContext, packageName)
                     }
@@ -324,6 +348,12 @@ class AxonixViewModel(application: Application) : AndroidViewModel(application) 
     fun openNotificationSettings() {
         if (!SystemPermissions.openNotificationSettings(appContext)) {
             emitMessage("Could not open the notification settings screen.")
+        }
+    }
+
+    fun openWriteSettingsSettings() {
+        if (!SystemPermissions.openWriteSettings(appContext)) {
+            emitMessage("Could not open the Modify System Settings screen.")
         }
     }
 
