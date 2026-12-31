@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,11 +44,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.axonix.app.core.PackageManagerHelper
 import com.axonix.app.data.GameEntry
 import com.axonix.app.ui.AxonixUiState
 import com.axonix.app.ui.ToolFeature
@@ -55,11 +59,14 @@ import com.axonix.app.ui.theme.AxonixColors
 import com.axonix.app.ui.theme.AxonixTextStyles
 import com.axonix.app.ui.theme.CyberBrushes
 import com.axonix.app.ui.theme.CyberShapes
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+// Circular indexing helpers. They never return an invalid index for a non-empty list.
 internal fun circularIndex(index: Int, count: Int): Int {
     if (count <= 0) return 0
     return ((index % count) + count) % count
@@ -75,6 +82,7 @@ internal fun circularPreviousIndex(currentIndex: Int, gameCount: Int): Int {
     return (currentIndex - 1 + gameCount) % gameCount
 }
 
+// Shortest signed circular distance from one index to another.
 internal fun circularDelta(fromIndex: Int, toIndex: Int, count: Int): Int {
     if (count <= 0) return 0
     val forward = ((toIndex - fromIndex) % count + count) % count
@@ -95,6 +103,7 @@ fun CenterPanel(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 12.dp),
     ) {
+        // Dedicated Shizuku status board slot. It never overlaps the header or the library panel.
         ShizukuStatusBoard(connected = state.shizukuConnected, compact = compact)
         GameLibraryHexCore(
             modifier = Modifier
@@ -112,6 +121,13 @@ fun CenterPanel(
     }
 }
 
+/**
+ * Dedicated Shizuku status board.
+ *
+ * The indicator and both text elements sit on one horizontal line and are vertically centered.
+ * Disconnected: silver indicator, white main text, muted silver helper text to the right.
+ * Connected: green indicator and green main text only.
+ */
 @Composable
 private fun ShizukuStatusBoard(connected: Boolean, compact: Boolean) {
     val mainText = if (connected) "Shizuku is connected." else "Shizuku: Not connected"
@@ -159,6 +175,10 @@ private fun ShizukuStatusBoard(connected: Boolean, compact: Boolean) {
     }
 }
 
+/**
+ * Layered hexagonal metallic core frame for the Game Library panel.
+ * Outer metallic frame, orange illuminated inner edge, dark inner surface.
+ */
 @Composable
 private fun HexCoreFrame(
     modifier: Modifier = Modifier,
@@ -167,6 +187,7 @@ private fun HexCoreFrame(
 ) {
     val shape = CyberShapes.Hex
     Box(modifier = modifier) {
+        // Layer 1: outer metallic frame.
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -174,6 +195,7 @@ private fun HexCoreFrame(
                 .background(AxonixColors.CardPrimary)
                 .border(2.dp, CyberBrushes.Metallic, shape),
         )
+        // Layer 2: dark metallic surface with an orange illuminated edge.
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -182,6 +204,7 @@ private fun HexCoreFrame(
                 .background(CyberBrushes.DarkSurface)
                 .border(1.dp, CyberBrushes.OrangeEdge, shape),
         )
+        // Layer 3: inner dark surface.
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -190,6 +213,7 @@ private fun HexCoreFrame(
                 .background(AxonixColors.CardPrimary)
                 .border(1.dp, AxonixColors.BorderSubtle, shape),
         )
+        // Content is padded further than the frame so it never touches the hexagon edges.
         Box(
             modifier = Modifier
                 .matchParentSize()
@@ -311,6 +335,8 @@ private fun GameLibraryHexCore(
                     }
 
                     else -> {
+                        // Keep the selected game inside the displayed list so the border, the name
+                        // and the Start Game action all point at the same game.
                         LaunchedEffect(visibleGames, selectedPackage) {
                             if (visibleGames.none { it.packageName == selectedPackage }) {
                                 onSelectGame(visibleGames.first().packageName)
@@ -390,6 +416,16 @@ private fun EmptyLibraryState(compact: Boolean, onAddGame: () -> Unit) {
     }
 }
 
+/**
+ * Infinite horizontal game carousel.
+ *
+ * HorizontalPager holds a large virtual page range. Each page maps to a game by
+ * [circularIndex], so the list is never duplicated and the loop has no reset or jump.
+ * The orange selection frame is a fixed overlay in the middle of the viewport. It is not
+ * part of any game card, so it never moves with the pager. The nearest page to the
+ * viewport center drives the name and the card highlight, and the settled page commits
+ * the selection to the app state.
+ */
 @Composable
 private fun GameCarousel(
     games: List<GameEntry>,
@@ -399,6 +435,7 @@ private fun GameCarousel(
 ) {
     if (games.isEmpty()) return
     val safeSelected = selectedIndex.coerceIn(0, games.lastIndex)
+    // A new list (add, remove, search) starts a fresh pager at the selected game.
     key(games) {
         GameCarouselPager(
             games = games,
@@ -432,11 +469,13 @@ private fun GameCarouselPager(
         val selectedSize = minOf(maxWidth * 0.20f, iconAreaHeight - 4.dp).coerceAtLeast(32.dp)
         val nameMaxWidth = maxWidth * 0.42f
 
+        // Angular tile shape and matching selection frame shape.
         val tileCut = selectedSize * 0.17f
         val tileShape = remember(tileCut) { CyberShapes.tile(tileCut) }
         val frameShape = tileShape
         val haloShape = remember(tileCut) { CyberShapes.tile(tileCut + 4.dp) }
 
+        // Start in the middle of the virtual range, aligned to the selected game.
         val initialPage = remember {
             if (count == 1) {
                 0
@@ -451,12 +490,14 @@ private fun GameCarouselPager(
             pageCount = { if (count == 1) 1 else Int.MAX_VALUE },
         )
 
+        // The page closest to the viewport center. This is the game inside the fixed frame.
         val centeredPage by remember(pagerState) {
             derivedStateOf {
                 (pagerState.currentPage + pagerState.currentPageOffsetFraction).roundToInt()
             }
         }
 
+        // The settled page is the committed selection. Push it to the repository once it settles.
         LaunchedEffect(pagerState, count) {
             snapshotFlow { pagerState.settledPage }
                 .distinctUntilChanged()
@@ -468,6 +509,8 @@ private fun GameCarouselPager(
                 }
         }
 
+        // An external selection (for example a tap in Recent) moves along the shortest path.
+        // animateScrollToPage also cancels any running fling, so the tap always wins.
         LaunchedEffect(pagerState, count, selectedIndex) {
             val targetIndex = circularIndex(selectedIndex, count)
             val shownIndex = circularIndex(pagerState.settledPage, count)
@@ -477,6 +520,7 @@ private fun GameCarouselPager(
             pagerState.animateScrollToPage(pagerState.settledPage + delta)
         }
 
+        // The carousel is fully manual: it never moves unless the user swipes or taps.
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
@@ -540,6 +584,9 @@ private fun GameCarouselPager(
             }
         }
 
+        // Fixed angular selection frame. It belongs to the viewport, not to any game card, so it
+        // stays at the exact horizontal center while the pager scrolls underneath. It has no
+        // pointer input, so it never blocks swipes or taps.
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
@@ -547,16 +594,19 @@ private fun GameCarouselPager(
                 .height(iconAreaHeight),
             contentAlignment = Alignment.Center,
         ) {
+            // Metallic outer bevel detail.
             Box(
                 modifier = Modifier
                     .size(selectedSize + 8.dp)
                     .border(1.dp, CyberBrushes.Metallic, haloShape),
             )
+            // Subtle orange illumination halo.
             Box(
                 modifier = Modifier
                     .size(selectedSize + 4.dp)
                     .border(1.dp, AxonixColors.Orange.copy(alpha = 0.35f), haloShape),
             )
+            // Main illuminated orange selection frame.
             Box(
                 modifier = Modifier
                     .size(selectedSize)
@@ -564,10 +614,24 @@ private fun GameCarouselPager(
             )
         }
 
-        val selectedName = games[circularIndex(centeredPage, count)].name
+        // The name comes from the SAME game object as the icon inside the fixed frame.
+        // The live PackageManager label is keyed by package, so a stale or unrelated name
+        // can never be shown while the label loads or after the selection changes.
+        val selectedGame = games[circularIndex(centeredPage, count)]
+        val context = LocalContext.current
+        val selectedName by produceState(
+            initialValue = selectedGame.name,
+            key1 = selectedGame.packageName,
+        ) {
+            val pkg = selectedGame.packageName
+            val fallback = selectedGame.name
+            val live = withContext(Dispatchers.IO) { PackageManagerHelper.getLabel(context, pkg) }
+            value = live?.takeIf { it.isNotBlank() } ?: fallback
+        }
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .offset(y = if (compact) (-4).dp else (-6).dp)
                 .width(nameMaxWidth)
                 .height(nameBlock),
             contentAlignment = Alignment.Center,
