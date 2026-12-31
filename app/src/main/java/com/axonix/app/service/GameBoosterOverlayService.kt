@@ -1,13 +1,20 @@
 package com.axonix.app.service
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.app.usage.UsageEvents
+import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -16,73 +23,83 @@ import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.view.animation.AccelerateInterpolator
+import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.SeekBar
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import com.axonix.app.MainActivity
 import com.axonix.app.R
-import com.axonix.app.core.ShizukuManager
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
- * Foreground service hosting the AXONIX floating game booster overlay.
+ * Single foreground service for the AXONIX in-game overlay.
  *
- * It shows a draggable AXONIX-logo ball over the launched game. Tapping the ball
- * hides it and slides in a left and a right feature panel, leaving a transparent
- * centre gameplay viewport. Tapping the small centre close zone slides both panels
- * out and restores the ball.
+ * One floating ball and one left side feature panel per gaming session:
+ * - The ball follows the finger, snaps to the nearest left or right edge on release, and after
+ *   2 seconds of inactivity moves half off-screen with reduced opacity.
+ * - A tap opens the left feature panel and hides the ball. A tap outside the panel or Android
+ *   Back closes the panel and restores the ball to its last snapped position.
+ * - The panel contains exactly the seven AXONIX tools, and nothing else.
  */
 class GameBoosterOverlayService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
-    private var windowManager: WindowManager? = null
-    private var displayManager: android.hardware.display.DisplayManager? = null
+    private lateinit var windowManager: WindowManager
+    private var displayManager: DisplayManager? = null
+
+    private var targetPackage: String? = null
+    private var lastWidth = 0
+    private var lastHeight = 0
 
     private var ballView: View? = null
     private var ballParams: WindowManager.LayoutParams? = null
-    private var leftPanelView: View? = null
-    private var leftParams: WindowManager.LayoutParams? = null
-    private var rightPanelView: View? = null
-    private var rightParams: WindowManager.LayoutParams? = null
-    private var closeZoneView: View? = null
-    private var closeZoneParams: WindowManager.LayoutParams? = null
+    private var ballEdge = EDGE_RIGHT
+    private var ballY = -1
+    private var ballPartiallyHidden = false
+    private var ballAnimator: ValueAnimator? = null
+    private var dragging = false
+    private var touchDownX = 0f
+    private var touchDownY = 0f
+    private var dragStartX = 0
+    private var dragStartY = 0
+    private var touchSlop = 0
 
-    private var targetPackage: String? = null
-    private var ballX = 0
-    private var ballY = 0
+    private var panelView: OverlayPanelView? = null
+    private var panelParams: WindowManager.LayoutParams? = null
+    private var panelAnimator: ValueAnimator? = null
     private var panelOpen = false
+    private var panelClosing = false
 
-    private var freqJob: Job? = null
+    private var watchRunning = false
+    private var sawTargetForeground = false
+    private var otherForegroundCount = 0
+    private var startedAtMillis = 0L
 
-    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
-        override fun onDisplayAdded(displayId: Int) { }
-        override fun onDisplayRemoved(displayId: Int) { }
-        override fun onDisplayChanged(displayId: Int) { repositionAfterRotation() }
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            handler.post { onDisplayMetricsChanged() }
+        }
     }
 
-    private fun repositionAfterRotation() {
-        val wm = windowManager ?: return
-        if (panelOpen) {
-            closePanels()
-            return
-        }
-        ballParams?.let { p ->
-            clampBall(p)
-            ballView?.let { v -> try { wm.updateViewLayout(v, p) } catch (_: Throwable) { } }
-            saveBall(p)
+    private val inactivityRunnable = Runnable { hideBallPartially() }
+
+    private val foregroundWatchRunnable = object : Runnable {
+        override fun run() {
+            if (!watchRunning) return
+            if (!Settings.canDrawOverlays(this@GameBoosterOverlayService)) {
+                stopSelf()
+                return
+            }
+            if (checkForeground()) {
+                handler.postDelayed(this, FOREGROUND_POLL_MS)
+            }
         }
     }
 
@@ -91,649 +108,711 @@ class GameBoosterOverlayService : Service() {
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        displayManager = getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
+        touchSlop = ViewConfiguration.get(this).scaledTouchSlop
+        displayManager = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         displayManager?.registerDisplayListener(displayListener, handler)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        targetPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
-        startForeground(NOTIF_ID, buildNotification())
-        // Restore saved ball position.
-        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        ballX = prefs.getInt(KEY_BALL_X, 0)
-        ballY = prefs.getInt(KEY_BALL_Y, 0)
-        if (ballView == null) {
-            showBall()
+        if (intent?.action == ACTION_STOP) {
+            stopSelf()
+            return START_NOT_STICKY
         }
-        startForegroundWatcher()
-        return START_STICKY
+        val pkg = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
+        if (pkg.isNullOrBlank()) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        targetPackage = pkg
+        startForeground(NOTIF_ID, buildNotification())
+
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // Only one ball and one panel per session.
+        if (ballView != null) return START_NOT_STICKY
+
+        val (w, h) = screenSize()
+        lastWidth = w
+        lastHeight = h
+        if (ballY < 0) ballY = (h * 0.45f).roundToInt()
+        showBall()
+        startForegroundWatch()
+        return START_NOT_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        handler.post { onDisplayMetricsChanged() }
     }
 
     override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        stopForegroundWatch()
+        cancelBallAnimator()
+        cancelPanelAnimator()
+        try {
+            displayManager?.unregisterDisplayListener(displayListener)
+        } catch (_: Throwable) {
+        }
+        removeAllWindows()
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+        } catch (_: Throwable) {
+        }
         super.onDestroy()
-        try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Throwable) { }
-        scope.cancel()
-        removeAllViews()
     }
 
-    // ---------- Ball ----------
+    // ---------- Floating ball ----------
 
     private fun showBall() {
-        val wm = windowManager ?: return
-        val size = dp(56)
-        val iv = ImageView(this).apply {
+        val size = ballSizePx()
+        val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_axonix_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            // Circular clip via background handled by container
+            contentDescription = "AXONIX game tools"
         }
         val container = FrameLayout(this).apply {
-            background = null
-            addView(iv, FrameLayout.LayoutParams(size, size))
+            background = ContextCompat.getDrawable(this@GameBoosterOverlayService, R.drawable.bg_ball_glow)
+            contentDescription = "AXONIX game tools"
+            addView(
+                logo,
+                FrameLayout.LayoutParams(size, size).apply {
+                    val inset = dp(13)
+                    setMargins(inset, inset, inset, inset)
+                },
+            )
         }
-        // Circular shape + orange glow via a simple oval background
-        // Circular ball with orange edge glow.
-        val bg = android.graphics.drawable.GradientDrawable().apply {
-            shape = android.graphics.drawable.GradientDrawable.OVAL
-            setColor(0xFF080808.toInt())
-            setStroke(dp(2), 0xFFFF6A00.toInt())
-        }
-        container.background = bg
         val params = WindowManager.LayoutParams(
-            size, size,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
+            size,
+            size,
+            overlayWindowType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = if (ballX == 0 && ballY == 0) 0 else ballX
-            y = if (ballX == 0 && ballY == 0) 100 else ballY
+            x = snappedX(ballEdge)
+            y = ballY.coerceIn(0, (lastHeight - size).coerceAtLeast(0))
         }
-        // Ensure within bounds
-        clampBall(params)
-        wm.addView(container, params)
-        ballView = container
-        ballParams = params
 
-        // Drag handling
-        var downX = 0f
-        var downY = 0f
-        var startX = 0
-        var startY = 0
-        var moved = false
-        container.setOnTouchListener { v, event ->
-            when (event.action) {
-                MotionEvent.ACTION_DOWN -> {
-                    downX = event.rawX
-                    downY = event.rawY
-                    startX = params.x
-                    startY = params.y
-                    moved = false
-                    true
+        return try {
+            windowManager.addView(container, params)
+            ballView = container
+            ballParams = params
+            ballPartiallyHidden = false
+            container.setOnTouchListener(ballTouchListener)
+            // Subtle appear animation.
+            container.alpha = 0f
+            container.animate().alpha(1f).setDuration(160L).start()
+            scheduleInactivity()
+        } catch (_: Throwable) {
+            stopSelf()
+        }
+    }
+
+    private val ballTouchListener = View.OnTouchListener { view, event ->
+        val params = ballParams ?: return@OnTouchListener false
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                cancelInactivity()
+                cancelBallAnimator()
+                if (ballPartiallyHidden) restoreBallImmediately()
+                dragging = false
+                touchDownX = event.rawX
+                touchDownY = event.rawY
+                dragStartX = params.x
+                dragStartY = params.y
+                true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                val dx = event.rawX - touchDownX
+                val dy = event.rawY - touchDownY
+                if (!dragging && (abs(dx) > touchSlop || abs(dy) > touchSlop)) {
+                    dragging = true
+                    view.animate().cancel()
+                    view.alpha = 1f
                 }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = (event.rawX - downX).toInt()
-                    val dy = (event.rawY - downY).toInt()
-                    if (abs(dx) > 8 || abs(dy) > 8) moved = true
-                    params.x = startX + dx
-                    params.y = startY + dy
-                    clampBall(params)
-                    wm.updateViewLayout(container, params)
-                    true
+                if (dragging) {
+                    val size = ballSizePx()
+                    params.x = (dragStartX + dx).roundToInt().coerceIn(0, (lastWidth - size).coerceAtLeast(0))
+                    params.y = (dragStartY + dy).roundToInt().coerceIn(0, (lastHeight - size).coerceAtLeast(0))
+                    tryUpdate(view, params)
                 }
-                MotionEvent.ACTION_UP -> {
-                    if (!moved) {
-                        // Tap: open panels
-                        openPanels()
-                    } else {
-                        snapBall(params)
-                        wm.updateViewLayout(container, params)
-                        saveBall(params)
-                    }
-                    true
+                true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (dragging) {
+                    dragging = false
+                    snapBallToNearestEdge()
+                } else {
+                    openPanel()
                 }
-                else -> false
+                true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                if (dragging) {
+                    dragging = false
+                    snapBallToNearestEdge()
+                } else {
+                    scheduleInactivity()
+                }
+                true
+            }
+
+            else -> false
+        }
+    }
+
+    private fun ballSizePx(): Int = dp(56)
+
+    private fun snappedX(edge: Int): Int {
+        val size = ballSizePx()
+        return if (edge == EDGE_LEFT) 0 else (lastWidth - size).coerceAtLeast(0)
+    }
+
+    private fun restoreBallImmediately() {
+        val view = ballView ?: return
+        val params = ballParams ?: return
+        cancelBallAnimator()
+        ballPartiallyHidden = false
+        params.x = snappedX(ballEdge)
+        params.y = ballY.coerceIn(0, (lastHeight - ballSizePx()).coerceAtLeast(0))
+        view.alpha = 1f
+        tryUpdate(view, params)
+    }
+
+    private fun snapBallToNearestEdge() {
+        val params = ballParams ?: return
+        val size = ballSizePx()
+        val centerX = params.x + size / 2f
+        ballEdge = if (centerX < lastWidth / 2f) EDGE_LEFT else EDGE_RIGHT
+        params.y = params.y.coerceIn(0, (lastHeight - size).coerceAtLeast(0))
+        ballY = params.y
+        ballPartiallyHidden = false
+        animateBallTo(snappedX(ballEdge), 1f, SNAP_DURATION_MS) { scheduleInactivity() }
+    }
+
+    private fun animateBallTo(
+        targetX: Int,
+        targetAlpha: Float,
+        durationMs: Long,
+        onEnd: (() -> Unit)?,
+    ) {
+        val view = ballView ?: return
+        val params = ballParams ?: return
+        cancelBallAnimator()
+        val startX = params.x.toFloat()
+        val startAlpha = view.alpha
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animation ->
+                val t = animation.animatedValue as Float
+                params.x = (startX + (targetX - startX) * t).roundToInt()
+                view.alpha = startAlpha + (targetAlpha - startAlpha) * t
+                tryUpdate(view, params)
             }
         }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            private var cancelled = false
+            override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                if (ballAnimator == animation) ballAnimator = null
+                if (!cancelled) {
+                    params.x = targetX
+                    view.alpha = targetAlpha
+                    tryUpdate(view, params)
+                    onEnd?.invoke()
+                }
+            }
+        })
+        ballAnimator = animator
+        animator.start()
     }
 
-    private fun clampBall(params: WindowManager.LayoutParams) {
-        val dm = resources.displayMetrics
-        val size = dp(56)
-        if (params.x < 0) params.x = 0
-        if (params.y < 0) params.y = 0
-        if (params.x > dm.widthPixels - size) params.x = dm.widthPixels - size
-        if (params.y > dm.heightPixels - size) params.y = dm.heightPixels - size
+    private fun cancelBallAnimator() {
+        ballAnimator?.cancel()
+        ballAnimator = null
     }
 
-    private fun snapBall(params: WindowManager.LayoutParams) {
-        val dm = resources.displayMetrics
-        val mid = dm.widthPixels / 2
-        params.x = if (params.x + dp(28) < mid) 0 else dm.widthPixels - dp(56)
+    private fun scheduleInactivity() {
+        handler.removeCallbacks(inactivityRunnable)
+        if (panelOpen || panelClosing || dragging) return
+        val view = ballView ?: return
+        if (view.visibility != View.VISIBLE) return
+        handler.postDelayed(inactivityRunnable, INACTIVITY_DELAY_MS)
     }
 
-    private fun saveBall(params: WindowManager.LayoutParams) {
-        getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_BALL_X, params.x)
-            .putInt(KEY_BALL_Y, params.y)
-            .apply()
-        ballX = params.x
-        ballY = params.y
+    private fun cancelInactivity() {
+        handler.removeCallbacks(inactivityRunnable)
     }
 
-    // ---------- Panels ----------
+    private fun hideBallPartially() {
+        if (panelOpen || panelClosing || dragging) return
+        val view = ballView ?: return
+        if (view.visibility != View.VISIBLE) return
+        cancelBallAnimator()
+        val size = ballSizePx()
+        val hiddenX = if (ballEdge == EDGE_LEFT) -size / 2 else lastWidth - size / 2
+        ballPartiallyHidden = true
+        animateBallTo(hiddenX, PARTIAL_ALPHA, HIDE_DURATION_MS, null)
+    }
 
-    private fun openPanels() {
-        if (panelOpen) return
-        val wm = windowManager ?: return
-        val ball = ballView ?: return
-        // Hide ball
-        ball.visibility = View.GONE
-        // Remove ball touch? keep view but invisible & not touchable
-        val bParams = ballParams
-        if (bParams != null) {
-            bParams.flags = bParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            try { wm.updateViewLayout(ball, bParams) } catch (_: Throwable) { }
+    // ---------- Feature panel ----------
+
+    private fun openPanel() {
+        if (panelOpen || panelClosing) return
+        if (!Settings.canDrawOverlays(this)) {
+            stopSelf()
+            return
         }
+        val ball = ballView ?: return
+        val params = ballParams ?: return
+        cancelInactivity()
+        cancelBallAnimator()
+        dragging = false
+        ballPartiallyHidden = false
 
-        val dm = resources.displayMetrics
-        val panelW = (dm.widthPixels * 0.22f).toInt().coerceAtLeast(dp(180))
-        val fullH = dm.heightPixels
+        // Hide the ball while the panel is open, keeping its remembered snapped position.
+        params.x = snappedX(ballEdge)
+        params.y = ballY.coerceIn(0, (lastHeight - ballSizePx()).coerceAtLeast(0))
+        params.flags = params.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        ball.alpha = 1f
+        ball.visibility = View.INVISIBLE
+        tryUpdate(ball, params)
 
-        // Left panel
-        val left = buildLeftPanel(panelW, fullH)
-        val lParams = WindowManager.LayoutParams(
-            panelW, fullH,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+        val (w, h) = screenSize()
+        lastWidth = w
+        lastHeight = h
+        val panelWidth = panelWidthFor(w)
+
+        val panel = OverlayPanelView(
+            context = this,
+            onFeatureSelected = ::onFeatureSelected,
+            onDismiss = ::closePanel,
+        )
+        val panelLp = WindowManager.LayoutParams(
+            panelWidth,
+            h,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = -panelW
+            x = -panelWidth
             y = 0
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_STATE_UNCHANGED
         }
-        wm.addView(left, lParams)
-        leftPanelView = left
-        leftParams = lParams
 
-        // Right panel
-        val right = buildRightPanel(panelW, fullH)
-        val rParams = WindowManager.LayoutParams(
-            panelW, fullH,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = -panelW  // from right edge; using END gravity + negative x? We'll position via x from right
-            y = 0
+        try {
+            windowManager.addView(panel, panelLp)
+        } catch (_: Throwable) {
+            restoreBallAfterPanel()
+            return
         }
-        // With END gravity, x is offset from right edge. Start off-screen: x = -panelW? Actually to hide, move right by panelW.
-        rParams.x = -panelW
-        wm.addView(right, rParams)
-        rightPanelView = right
-        rightParams = rParams
-
-        // Close zone (small centered)
-        val cz = buildCloseZone()
-        val czSize = dp(48)
-        val cParams = WindowManager.LayoutParams(
-            czSize, czSize,
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_SYSTEM_ALERT,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
-            PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.CENTER
-            x = 0
-            y = 0
-        }
-        wm.addView(cz, cParams)
-        closeZoneView = cz
-        closeZoneParams = cParams
-
+        panelView = panel
+        panelParams = panelLp
         panelOpen = true
-
-        // Animate panels in
-        animateIn(left, lParams, fromX = -panelW, toX = 0, wm)
-        animateInRight(right, rParams, panelW, wm)
-
-        // Start freq polling
-        startFreqPolling(left, right)
+        animatePanelX(from = -panelWidth, to = 0, durationMs = OPEN_DURATION_MS)
     }
 
-    private fun animateIn(view: View, params: WindowManager.LayoutParams, fromX: Int, toX: Int, wm: WindowManager) {
-        val steps = 12
-        var i = 0
-        val runnable = object : Runnable {
-            override fun run() {
-                if (i >= steps) return
-                i++
-                val t = i.toFloat() / steps
-                params.x = (fromX + (toX - fromX) * t).toInt()
-                try { wm.updateViewLayout(view, params) } catch (_: Throwable) { }
-                if (i < steps) handler.postDelayed(this, 16)
-            }
+    private fun closePanel() {
+        if (!panelOpen || panelClosing) return
+        val panel = panelView
+        val params = panelParams
+        if (panel == null || params == null) {
+            removePanelImmediately()
+            restoreBallAfterPanel()
+            return
         }
-        handler.post(runnable)
+        panelClosing = true
+        val panelWidth = params.width
+        animatePanelX(from = params.x, to = -panelWidth, durationMs = CLOSE_DURATION_MS) {
+            removePanelImmediately()
+            restoreBallAfterPanel()
+        }
     }
 
-    private fun animateInRight(view: View, params: WindowManager.LayoutParams, panelW: Int, wm: WindowManager) {
-        // With END gravity, x offset from right. Start -panelW (hidden right), to 0.
-        var i = 0
-        val steps = 12
-        val runnable = object : Runnable {
-            override fun run() {
-                if (i >= steps) return
-                i++
-                val t = i.toFloat() / steps
-                params.x = (-panelW + panelW * t).toInt()  // -panelW -> 0
-                try { wm.updateViewLayout(view, params) } catch (_: Throwable) { }
-                if (i < steps) handler.postDelayed(this, 16)
+    private fun animatePanelX(from: Int, to: Int, durationMs: Long, onEnd: (() -> Unit)? = null) {
+        val view = panelView ?: return
+        val params = panelParams ?: return
+        cancelPanelAnimator()
+        val animator = ValueAnimator.ofFloat(from.toFloat(), to.toFloat()).apply {
+            duration = durationMs
+            interpolator = if (to == 0) DecelerateInterpolator() else AccelerateInterpolator()
+            addUpdateListener { animation ->
+                params.x = (animation.animatedValue as Float).roundToInt()
+                tryUpdate(view, params)
             }
         }
-        handler.post(runnable)
+        animator.addListener(object : AnimatorListenerAdapter() {
+            private var cancelled = false
+            override fun onAnimationCancel(animation: Animator) {
+                cancelled = true
+            }
+
+            override fun onAnimationEnd(animation: Animator) {
+                if (panelAnimator == animation) panelAnimator = null
+                if (!cancelled) onEnd?.invoke()
+            }
+        })
+        panelAnimator = animator
+        animator.start()
     }
 
-    private fun closePanels() {
-        if (!panelOpen) return
-        val wm = windowManager ?: return
-        val left = leftPanelView
-        val right = rightPanelView
-        val lParams = leftParams
-        val rParams = rightParams
-        val panelWLeft = lParams?.width ?: dp(180)
-        val panelWRight = rParams?.width ?: dp(180)
+    private fun cancelPanelAnimator() {
+        panelAnimator?.cancel()
+        panelAnimator = null
+    }
 
-        stopFreqPolling()
-
-        // Animate out
-        if (left != null && lParams != null) {
-            var i = 0
-            val steps = 12
-            val runnable = object : Runnable {
-                override fun run() {
-                    if (i >= steps) {
-                        try { wm.removeView(left) } catch (_: Throwable) { }
-                        return
-                    }
-                    i++
-                    val t = i.toFloat() / steps
-                    lParams.x = (0 - panelWLeft * t).toInt()
-                    try { wm.updateViewLayout(left, lParams) } catch (_: Throwable) { }
-                    if (i < steps) handler.postDelayed(this, 16)
-                }
+    private fun removePanelImmediately() {
+        cancelPanelAnimator()
+        val view = panelView
+        if (view != null) {
+            try {
+                windowManager.removeView(view)
+            } catch (_: Throwable) {
             }
-            handler.post(runnable)
         }
-        if (right != null && rParams != null) {
-            var i = 0
-            val steps = 12
-            val runnable = object : Runnable {
-                override fun run() {
-                    if (i >= steps) {
-                        try { wm.removeView(right) } catch (_: Throwable) { }
-                        return
-                    }
-                    i++
-                    val t = i.toFloat() / steps
-                    rParams.x = (0 - panelWRight * t).toInt()
-                    try { wm.updateViewLayout(right, rParams) } catch (_: Throwable) { }
-                    if (i < steps) handler.postDelayed(this, 16)
-                }
-            }
-            handler.post(runnable)
-        }
-
-        // Remove close zone
-        closeZoneView?.let { v -> try { wm.removeView(v) } catch (_: Throwable) { } }
-        closeZoneView = null
-        closeZoneParams = null
-
-        leftPanelView = null
-        leftParams = null
-        rightPanelView = null
-        rightParams = null
+        panelView = null
+        panelParams = null
         panelOpen = false
-
-        // Show ball again
-        handler.postDelayed({
-            ballView?.visibility = View.VISIBLE
-            ballParams?.let { p ->
-                p.flags = p.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-                ballView?.let { v -> try { wm.updateViewLayout(v, p) } catch (_: Throwable) { } }
-            }
-        }, 220)
+        panelClosing = false
     }
 
-    // ---------- Panel builders ----------
-
-    private fun buildLeftPanel(w: Int, h: Int): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xE6080808.toInt())
-            setPadding(dp(12), dp(16), dp(12), dp(16))
-        }
-        // Title
-        root.addView(makeTitle("CPU"))
-        // CPU gauge text
-        val cpuText = TextView(this).apply {
-            text = "N/A"
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 18f
-        }
-        root.addView(cpuText)
-        cpuText.tag = TAG_CPU
-        // Volume
-        root.addView(makeLabel("Volume"))
-        val volSeek = SeekBar(this)
-        val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-        val maxVol = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
-        val curVol = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-        volSeek.max = maxVol
-        volSeek.progress = curVol
-        volSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, progress, 0)
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-        root.addView(volSeek)
-        // Store refs
-        root.tag = cpuText
-        return root
+    private fun restoreBallAfterPanel() {
+        val ball = ballView ?: return
+        val params = ballParams ?: return
+        val (w, h) = screenSize()
+        lastWidth = w
+        lastHeight = h
+        val size = ballSizePx()
+        ballY = ballY.coerceIn(0, (h - size).coerceAtLeast(0))
+        val targetX = snappedX(ballEdge)
+        // Glide back in from the edge to the remembered snapped position.
+        val edgeOffset = dp(14)
+        params.x = if (ballEdge == EDGE_LEFT) -edgeOffset else (w - size + edgeOffset)
+        params.y = ballY
+        params.flags = params.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        ball.visibility = View.VISIBLE
+        ball.alpha = 0f
+        tryUpdate(ball, params)
+        ballPartiallyHidden = false
+        animateBallTo(targetX, 1f, RESTORE_DURATION_MS) { scheduleInactivity() }
     }
 
-    private fun buildRightPanel(w: Int, h: Int): View {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xE6080808.toInt())
-            setPadding(dp(12), dp(16), dp(12), dp(16))
-        }
-        root.addView(makeTitle("GPU"))
-        val gpuText = TextView(this).apply {
-            text = "N/A"
-            setTextColor(0xFFFFFFFF.toInt())
-            textSize = 18f
-        }
-        root.addView(gpuText)
-        gpuText.tag = TAG_GPU
-        // Brightness
-        root.addView(makeLabel("Brightness"))
-        val brightSeek = SeekBar(this)
-        brightSeek.max = 255
-        brightSeek.progress = try { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) } catch (_: Throwable) { 128 }
-        brightSeek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) {
-                    if (Settings.System.canWrite(this@GameBoosterOverlayService)) {
-                        Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress.coerceIn(1, 255))
-                    } else {
-                        // Open settings
-                        try { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) { }
-                    }
-                }
-            }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
-        })
-        root.addView(brightSeek)
-        root.tag = gpuText
-        return root
-    }
-
-    private fun buildCloseZone(): View {
-        val v = View(this)
-        v.setBackgroundColor(0x00000000)
-        v.setOnClickListener { closePanels() }
-        return v
-    }
-
-    private fun makeTitle(t: String): TextView = TextView(this).apply {
-        text = t
-        setTextColor(0xFFFF6A00.toInt())
-        textSize = 16f
-    }
-
-    private fun makeLabel(t: String): TextView = TextView(this).apply {
-        text = t
-        setTextColor(0xFFBFC3C8.toInt())
-        textSize = 12f
-    }
-
-    // ---------- Freq polling ----------
-
-    private fun startFreqPolling(left: View, right: View) {
-        freqJob?.cancel()
-        freqJob = scope.launch {
-            while (isActive && panelOpen) {
-                val cpu = readCpuFreq()
-                val gpu = readGpuFreq()
-                val cpuTv = findTagged(left, TAG_CPU) as? TextView
-                val gpuTv = findTagged(right, TAG_GPU) as? TextView
-                cpuTv?.text = cpu
-                gpuTv?.text = gpu
-                delay(1000)
-            }
-        }
-    }
-
-    private fun stopFreqPolling() {
-        freqJob?.cancel()
-        freqJob = null
-    }
-
-    private fun findTagged(root: View, tag: String): View? {
-        if (root.tag == tag) return root
-        if (root is android.view.ViewGroup) {
-            for (i in 0 until root.childCount) {
-                val r = findTagged(root.getChildAt(i), tag)
-                if (r != null) return r
-            }
-        }
-        return null
-    }
-
-    // ---------- Freq reading ----------
-
-    private fun readCpuFreq(): String {
-        return try {
-            var maxKhz = 0L
-            for (i in 0..15) {
-                val path = "/sys/devices/system/cpu/cpufreq/policy$i/scaling_cur_freq"
-                val out = runSh("cat $path 2>/dev/null")
-                val v = out.trim().toLongOrNull()
-                if (v != null && v > maxKhz) maxKhz = v
-            }
-            if (maxKhz <= 0) {
-                // fallback: try cpu0
-                val out = runSh("cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null")
-                val v = out.trim().toLongOrNull()
-                if (v != null && v > 0) formatFreq(v * 1000) else "N/A"
-            } else {
-                formatFreq(maxKhz * 1000)
-            }
-        } catch (_: Throwable) {
-            "N/A"
-        }
-    }
-
-    private fun readGpuFreq(): String {
-        return try {
-            val candidatePaths = listOf(
-                "/sys/class/kgsl/kgsl-3d0/gpuclk",
-                "/sys/class/kgsl/kgsl-3d0/devfreq/cur_freq",
-                "/sys/class/devfreq/gpufreq/cur_freq",
-                "/sys/class/devfreq/cur_freq",
+    /** Opens the existing AXONIX tool destination for the tapped feature. */
+    private fun onFeatureSelected(featureKey: String) {
+        cancelInactivity()
+        cancelBallAnimator()
+        removePanelImmediately()
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP,
             )
-            var found = 0L
-            for (p in candidatePaths) {
-                val out = runSh("cat $p 2>/dev/null")
-                val v = out.trim().toLongOrNull()
-                if (v != null && v > found) found = v
-            }
-            // Try mali via glob by listing devfreq dirs
-            if (found <= 0) {
-                val dirs = runSh("ls /sys/class/devfreq/ 2>/dev/null")
-                for (d in dirs.lines()) {
-                    if (d.isBlank()) continue
-                    val out = runSh("cat /sys/class/devfreq/$d/cur_freq 2>/dev/null")
-                    val v = out.trim().toLongOrNull()
-                    if (v != null && v > found) found = v
-                }
-            }
-            if (found <= 0) "N/A" else formatFreq(found)
+            putExtra(MainActivity.EXTRA_OPEN_FEATURE, featureKey)
+        }
+        try {
+            startActivity(intent)
         } catch (_: Throwable) {
-            "N/A"
+        }
+        stopSelf()
+    }
+
+    // ---------- Display and lifecycle ----------
+
+    private fun onDisplayMetricsChanged() {
+        val (w, h) = screenSize()
+        if (w == lastWidth && h == lastHeight) return
+        lastWidth = w
+        lastHeight = h
+        cancelInactivity()
+        cancelBallAnimator()
+        dragging = false
+        if (panelOpen || panelClosing) {
+            removePanelImmediately()
+            restoreBallAfterPanel()
+            return
+        }
+        val view = ballView ?: return
+        val params = ballParams ?: return
+        val size = ballSizePx()
+        ballY = ballY.coerceIn(0, (h - size).coerceAtLeast(0))
+        params.y = ballY
+        params.x = when {
+            ballPartiallyHidden && ballEdge == EDGE_LEFT -> -size / 2
+            ballPartiallyHidden -> w - size / 2
+            else -> snappedX(ballEdge)
+        }
+        tryUpdate(view, params)
+        if (!ballPartiallyHidden) scheduleInactivity()
+    }
+
+    private fun panelWidthFor(screenWidth: Int): Int {
+        val desired = (screenWidth * 0.40f).roundToInt()
+        val maxByScreen = (screenWidth * 0.46f).roundToInt()
+        val minWidth = minOf(dp(232), maxByScreen)
+        val maxWidth = minOf(dp(430), maxByScreen)
+        return desired.coerceIn(minWidth, maxWidth)
+    }
+
+    private fun screenSize(): Pair<Int, Int> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            val metrics = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            metrics.widthPixels to metrics.heightPixels
         }
     }
 
-    private fun formatFreq(hz: Long): String {
-        return when {
-            hz >= 1_000_000_000L -> String.format("%.2f GHz", hz / 1_000_000_000.0)
-            hz >= 1_000_000L -> String.format("%.0f MHz", hz / 1_000_000.0)
-            hz >= 1_000L -> String.format("%.0f MHz", hz / 1_000.0)
-            else -> "$hz MHz"
-        }
-    }
-
-    // ---------- Shizuku process helper ----------
-
-    private fun runSh(cmd: String): String {
-        return try {
-            if (ShizukuManager.isReady()) {
-                val p = ShizukuProcess.run(arrayOf("sh", "-c", cmd))
-                val out = p.inputStream.bufferedReader().readText()
-                p.waitFor()
-                out
-            } else {
-                // Try direct
-                val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
-                val out = p.inputStream.bufferedReader().readText()
-                p.waitFor()
-                out
+    private fun removeAllWindows() {
+        cancelBallAnimator()
+        cancelPanelAnimator()
+        panelView?.let { view ->
+            try {
+                windowManager.removeView(view)
+            } catch (_: Throwable) {
             }
-        } catch (_: Throwable) {
-            ""
         }
+        ballView?.let { view ->
+            try {
+                windowManager.removeView(view)
+            } catch (_: Throwable) {
+            }
+        }
+        panelView = null
+        panelParams = null
+        ballView = null
+        ballParams = null
+        panelOpen = false
+        panelClosing = false
     }
 
     // ---------- Foreground watcher ----------
 
-    private fun startForegroundWatcher() {
-        scope.launch {
-            while (isActive) {
-                delay(2000)
-                val tp = targetPackage ?: break
-                // If AXONIX is foreground, stop
-                val fg = currentForegroundPackage()
-                if (fg == packageName) {
-                    stopSelf()
-                    break
-                }
-                // If target game no longer foreground and something else (not null), stop
-                if (fg != null && fg != tp && fg != packageName) {
-                    // allow brief switches; stop after? Stop immediately for safety
-                    stopSelf()
-                    break
-                }
+    private fun startForegroundWatch() {
+        if (!hasUsageAccess()) return
+        watchRunning = true
+        sawTargetForeground = false
+        otherForegroundCount = 0
+        startedAtMillis = System.currentTimeMillis()
+        handler.removeCallbacks(foregroundWatchRunnable)
+        handler.postDelayed(foregroundWatchRunnable, FOREGROUND_POLL_MS)
+    }
+
+    private fun stopForegroundWatch() {
+        watchRunning = false
+        handler.removeCallbacks(foregroundWatchRunnable)
+    }
+
+    /** Returns true to keep watching, false when the watcher stopped the service. */
+    private fun checkForeground(): Boolean {
+        val target = targetPackage ?: return false
+        val foreground = latestForegroundPackage()
+        if (foreground == null) {
+            // Usage Access is unavailable or no recent event: rely on the app resume hook.
+            return true
+        }
+        if (foreground == target) {
+            sawTargetForeground = true
+            otherForegroundCount = 0
+            return true
+        }
+        if (foreground == packageName) {
+            if (sawTargetForeground) {
+                stopSelf()
+                return false
+            }
+            // AXONIX is still launching the game. Wait briefly for the game to come forward.
+            if (System.currentTimeMillis() - startedAtMillis > LAUNCH_GRACE_MS) {
+                stopSelf()
+                return false
+            }
+            return true
+        }
+        if (!sawTargetForeground) {
+            if (System.currentTimeMillis() - startedAtMillis > LAUNCH_GRACE_MS) {
+                stopSelf()
+                return false
+            }
+            return true
+        }
+        otherForegroundCount++
+        if (otherForegroundCount >= OTHER_APP_STOP_POLLS) {
+            stopSelf()
+            return false
+        }
+        return true
+    }
+
+    private fun hasUsageAccess(): Boolean {
+        return try {
+            val appOps = getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager
+                ?: return false
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    packageName,
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    packageName,
+                )
+            }
+            mode == android.app.AppOpsManager.MODE_ALLOWED
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun latestForegroundPackage(): String? {
+        val usageStats = getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return null
+        val now = System.currentTimeMillis()
+        val events = try {
+            usageStats.queryEvents(now - FOREGROUND_EVENT_WINDOW_MS, now)
+        } catch (_: Throwable) {
+            return null
+        }
+        val event = UsageEvents.Event()
+        var latestPackage: String? = null
+        var latestTime = 0L
+        while (events.hasNextEvent()) {
+            if (!events.getNextEvent(event)) break
+            val pkg = event.packageName ?: continue
+            val isResumed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                event.eventType == UsageEvents.Event.ACTIVITY_RESUMED
+            } else {
+                @Suppress("DEPRECATION")
+                event.eventType == UsageEvents.Event.MOVE_TO_FOREGROUND
+            }
+            if (isResumed && event.timeStamp >= latestTime) {
+                latestTime = event.timeStamp
+                latestPackage = pkg
             }
         }
+        return latestPackage
     }
 
-    private fun currentForegroundPackage(): String? {
-        return try {
-            val usm = getSystemService(Context.USAGE_STATS_SERVICE) as? android.app.usage.UsageStatsManager
-            val now = System.currentTimeMillis()
-            val stats = usm?.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, now - 5000, now)
-            stats?.maxByOrNull { it.lastTimeUsed }?.packageName
+    // ---------- Helpers ----------
+
+    private fun tryUpdate(view: View, params: WindowManager.LayoutParams) {
+        try {
+            windowManager.updateViewLayout(view, params)
         } catch (_: Throwable) {
-            null
         }
     }
 
-    // ---------- Cleanup ----------
-
-    private fun removeAllViews() {
-        val wm = windowManager ?: return
-        listOf(ballView, leftPanelView, rightPanelView, closeZoneView).forEach { v ->
-            v?.let { try { wm.removeView(it) } catch (_: Throwable) { } }
+    private fun overlayWindowType(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_SYSTEM_ALERT
         }
-        ballView = null
-        leftPanelView = null
-        rightPanelView = null
-        closeZoneView = null
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val ch = NotificationChannel(CHANNEL, "AXONIX Booster", NotificationManager.IMPORTANCE_LOW)
-            (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(ch)
+            val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                CHANNEL,
+                "AXONIX In-Game Overlay",
+                NotificationManager.IMPORTANCE_LOW,
+            ).apply {
+                description = "Shown while the AXONIX floating game tools overlay is active."
+                setShowBadge(false)
+                enableLights(false)
+                enableVibration(false)
+                setSound(null, null)
+            }
+            manager.createNotificationChannel(channel)
         }
     }
 
     private fun buildNotification(): Notification {
-        val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stopIntent = Intent(this, GameBoosterOverlayService::class.java).setAction(ACTION_STOP)
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         return NotificationCompat.Builder(this, CHANNEL)
-            .setContentTitle("AXONIX Game Booster")
-            .setContentText("Overlay active")
             .setSmallIcon(R.drawable.ic_axonix_logo)
-            .setContentIntent(pi)
+            .setContentTitle("AXONIX Game Tools")
+            .setContentText("Floating overlay active over your game.")
+            .setContentIntent(pendingIntent)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(0, "Stop", stopPending)
             .build()
     }
 
     companion object {
         const val EXTRA_TARGET_PACKAGE = "target_package"
+        const val ACTION_STOP = "com.axonix.app.action.STOP_OVERLAY"
         private const val NOTIF_ID = 42
-        private const val CHANNEL = "axonix_booster"
-        private const val PREFS = "axonix_booster"
-        private const val KEY_BALL_X = "ball_x"
-        private const val KEY_BALL_Y = "ball_y"
-        private const val TAG_CPU = "tag_cpu"
-        private const val TAG_GPU = "tag_gpu"
+        private const val CHANNEL = "axonix_overlay"
+        private const val EDGE_LEFT = 0
+        private const val EDGE_RIGHT = 1
+        private const val INACTIVITY_DELAY_MS = 2_000L
+        private const val SNAP_DURATION_MS = 170L
+        private const val HIDE_DURATION_MS = 180L
+        private const val RESTORE_DURATION_MS = 160L
+        private const val OPEN_DURATION_MS = 260L
+        private const val CLOSE_DURATION_MS = 200L
+        private const val PARTIAL_ALPHA = 0.45f
+        private const val FOREGROUND_POLL_MS = 1_500L
+        private const val FOREGROUND_EVENT_WINDOW_MS = 4_000L
+        private const val LAUNCH_GRACE_MS = 15_000L
+        private const val OTHER_APP_STOP_POLLS = 2
 
         fun start(context: Context, targetPackage: String) {
-            val i = Intent(context, GameBoosterOverlayService::class.java)
-            i.putExtra(EXTRA_TARGET_PACKAGE, targetPackage)
+            val intent = Intent(context, GameBoosterOverlayService::class.java)
+                .putExtra(EXTRA_TARGET_PACKAGE, targetPackage)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(i)
+                context.startForegroundService(intent)
             } else {
-                context.startService(i)
+                context.startService(intent)
             }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, GameBoosterOverlayService::class.java))
-        }
-    }
-}
-
-// Shizuku process helper object
-object ShizukuProcess {
-    fun run(cmd: Array<String>): Process {
-        return try {
-            if (ShizukuManager.isReady()) {
-                // Use reflection to call Shizuku.newProcess
-                val cls = Class.forName("rikka.shizuku.Shizuku")
-                val m = cls.getMethod("newProcess", Array<String>::class.java, Array<String>::class.java, java.io.File::class.java)
-                m.invoke(null, cmd, null, null) as Process
-            } else {
-                Runtime.getRuntime().exec(cmd)
+            try {
+                context.stopService(Intent(context, GameBoosterOverlayService::class.java))
+            } catch (_: Throwable) {
             }
-        } catch (_: Throwable) {
-            Runtime.getRuntime().exec(cmd)
         }
     }
 }
