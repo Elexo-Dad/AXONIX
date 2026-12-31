@@ -2,13 +2,13 @@
 <resources>
     <!-- Android 12+ system splash: pure black, no icon, so the cinematic splash starts cleanly. -->
     <style name="Theme.Axonix" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowBackground">@color/axonix_background</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowSplashScreenBackground">@android:color/black</item>
+        <item name="android:windowSplashScreenBackground">@color/axonix_background</item>
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/splash_transparent</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@android:color/black</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/axonix_background</item>
         <item name="android:windowSplashScreenAnimationDuration">0</item>
     </style>
 </resources>

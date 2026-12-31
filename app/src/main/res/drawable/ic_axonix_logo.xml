@@ -16,61 +16,61 @@
         <path
             android:fillColor="#00000000"
             android:pathData="M268,537 L268,249 L442,373"
-            android:strokeColor="#C85305"
+            android:strokeColor="#FF6A00"
             android:strokeLineCap="butt"
             android:strokeLineJoin="miter"
             android:strokeWidth="24" />
         <path
             android:fillColor="#00000000"
             android:pathData="M756,537 L756,249 L582,373"
-            android:strokeColor="#C85305"
+            android:strokeColor="#FF6A00"
             android:strokeLineCap="butt"
             android:strokeLineJoin="miter"
             android:strokeWidth="24" />
         <path
             android:fillColor="#00000000"
             android:pathData="M442,373 Q512,342 582,373"
-            android:strokeColor="#C85305"
+            android:strokeColor="#FF6A00"
             android:strokeLineCap="butt"
             android:strokeLineJoin="miter"
             android:strokeWidth="24" />
 
         <!-- Eyes -->
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M342,596 L464,673 L438,688 L364,637 Z" />
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M682,596 L560,673 L586,688 L660,637 Z" />
 
         <!-- Cheek/jaw line -->
         <path
             android:fillColor="#00000000"
             android:pathData="M236,578 L330,654 L424,764 L484,805 L512,792"
-            android:strokeColor="#C85305"
+            android:strokeColor="#FF6A00"
             android:strokeLineCap="butt"
             android:strokeLineJoin="miter"
             android:strokeWidth="22" />
         <path
             android:fillColor="#00000000"
             android:pathData="M788,578 L694,654 L600,764 L540,805 L512,792"
-            android:strokeColor="#C85305"
+            android:strokeColor="#FF6A00"
             android:strokeLineCap="butt"
             android:strokeLineJoin="miter"
             android:strokeWidth="22" />
 
         <!-- Side fur tufts -->
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M255,633 L340,655 L344,675 L267,650 Z" />
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M769,633 L684,655 L680,675 L757,650 Z" />
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M243,698 L338,678 L343,698 L253,714 Z" />
         <path
-            android:fillColor="#C85305"
+            android:fillColor="#FF6A00"
             android:pathData="M781,698 L686,678 L681,698 L771,714 Z" />
     </group>
 </vector>
