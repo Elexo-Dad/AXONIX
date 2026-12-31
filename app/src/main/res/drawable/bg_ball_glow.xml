@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AXONIX floating ball: black disc with an orange rim and a soft orange glow. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:centerColor="#44FF6A00"
+                android:endColor="#00FF6A00"
+                android:gradientRadius="30dp"
+                android:startColor="#66FF6A00"
+                android:type="radial" />
+        </shape>
+    </item>
+    <item
+        android:bottom="5dp"
+        android:left="5dp"
+        android:right="5dp"
+        android:top="5dp">
+        <shape android:shape="oval">
+            <solid android:color="#080808" />
+            <stroke
+                android:width="2dp"
+                android:color="#FF6A00" />
+        </shape>
+    </item>
+</layer-list>
