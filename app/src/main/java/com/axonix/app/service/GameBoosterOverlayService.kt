@@ -36,11 +36,20 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
+/**
+ * Foreground service hosting the AXONIX floating game booster overlay.
+ *
+ * It shows a draggable AXONIX-logo ball over the launched game. Tapping the ball
+ * hides it and slides in a left and a right feature panel, leaving a transparent
+ * centre gameplay viewport. Tapping the small centre close zone slides both panels
+ * out and restores the ball.
+ */
 class GameBoosterOverlayService : Service() {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
+    private var displayManager: android.hardware.display.DisplayManager? = null
 
     private var ballView: View? = null
     private var ballParams: WindowManager.LayoutParams? = null
@@ -58,17 +67,39 @@ class GameBoosterOverlayService : Service() {
 
     private var freqJob: Job? = null
 
+    private val displayListener = object : android.hardware.display.DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) { }
+        override fun onDisplayRemoved(displayId: Int) { }
+        override fun onDisplayChanged(displayId: Int) { repositionAfterRotation() }
+    }
+
+    private fun repositionAfterRotation() {
+        val wm = windowManager ?: return
+        if (panelOpen) {
+            closePanels()
+            return
+        }
+        ballParams?.let { p ->
+            clampBall(p)
+            ballView?.let { v -> try { wm.updateViewLayout(v, p) } catch (_: Throwable) { } }
+            saveBall(p)
+        }
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        displayManager = getSystemService(Context.DISPLAY_SERVICE) as? android.hardware.display.DisplayManager
+        displayManager?.registerDisplayListener(displayListener, handler)
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         targetPackage = intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
         startForeground(NOTIF_ID, buildNotification())
+        // Restore saved ball position.
         val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         ballX = prefs.getInt(KEY_BALL_X, 0)
         ballY = prefs.getInt(KEY_BALL_Y, 0)
@@ -81,9 +112,12 @@ class GameBoosterOverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        try { displayManager?.unregisterDisplayListener(displayListener) } catch (_: Throwable) { }
         scope.cancel()
         removeAllViews()
     }
+
+    // ---------- Ball ----------
 
     private fun showBall() {
         val wm = windowManager ?: return
@@ -91,11 +125,14 @@ class GameBoosterOverlayService : Service() {
         val iv = ImageView(this).apply {
             setImageResource(R.drawable.ic_axonix_logo)
             scaleType = ImageView.ScaleType.FIT_CENTER
+            // Circular clip via background handled by container
         }
         val container = FrameLayout(this).apply {
             background = null
             addView(iv, FrameLayout.LayoutParams(size, size))
         }
+        // Circular shape + orange glow via a simple oval background
+        // Circular ball with orange edge glow.
         val bg = android.graphics.drawable.GradientDrawable().apply {
             shape = android.graphics.drawable.GradientDrawable.OVAL
             setColor(0xFF080808.toInt())
@@ -115,11 +152,13 @@ class GameBoosterOverlayService : Service() {
             x = if (ballX == 0 && ballY == 0) 0 else ballX
             y = if (ballX == 0 && ballY == 0) 100 else ballY
         }
+        // Ensure within bounds
         clampBall(params)
         wm.addView(container, params)
         ballView = container
         ballParams = params
 
+        // Drag handling
         var downX = 0f
         var downY = 0f
         var startX = 0
@@ -147,6 +186,7 @@ class GameBoosterOverlayService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
+                        // Tap: open panels
                         openPanels()
                     } else {
                         snapBall(params)
@@ -184,11 +224,15 @@ class GameBoosterOverlayService : Service() {
         ballY = params.y
     }
 
+    // ---------- Panels ----------
+
     private fun openPanels() {
         if (panelOpen) return
         val wm = windowManager ?: return
         val ball = ballView ?: return
+        // Hide ball
         ball.visibility = View.GONE
+        // Remove ball touch? keep view but invisible & not touchable
         val bParams = ballParams
         if (bParams != null) {
             bParams.flags = bParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
@@ -199,6 +243,7 @@ class GameBoosterOverlayService : Service() {
         val panelW = (dm.widthPixels * 0.22f).toInt().coerceAtLeast(dp(180))
         val fullH = dm.heightPixels
 
+        // Left panel
         val left = buildLeftPanel(panelW, fullH)
         val lParams = WindowManager.LayoutParams(
             panelW, fullH,
@@ -216,6 +261,7 @@ class GameBoosterOverlayService : Service() {
         leftPanelView = left
         leftParams = lParams
 
+        // Right panel
         val right = buildRightPanel(panelW, fullH)
         val rParams = WindowManager.LayoutParams(
             panelW, fullH,
@@ -226,14 +272,16 @@ class GameBoosterOverlayService : Service() {
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.END
-            x = -panelW
+            x = -panelW  // from right edge; using END gravity + negative x? We'll position via x from right
             y = 0
         }
+        // With END gravity, x is offset from right edge. Start off-screen: x = -panelW? Actually to hide, move right by panelW.
         rParams.x = -panelW
         wm.addView(right, rParams)
         rightPanelView = right
         rightParams = rParams
 
+        // Close zone (small centered)
         val cz = buildCloseZone()
         val czSize = dp(48)
         val cParams = WindowManager.LayoutParams(
@@ -254,9 +302,11 @@ class GameBoosterOverlayService : Service() {
 
         panelOpen = true
 
+        // Animate panels in
         animateIn(left, lParams, fromX = -panelW, toX = 0, wm)
         animateInRight(right, rParams, panelW, wm)
 
+        // Start freq polling
         startFreqPolling(left, right)
     }
 
@@ -277,6 +327,7 @@ class GameBoosterOverlayService : Service() {
     }
 
     private fun animateInRight(view: View, params: WindowManager.LayoutParams, panelW: Int, wm: WindowManager) {
+        // With END gravity, x offset from right. Start -panelW (hidden right), to 0.
         var i = 0
         val steps = 12
         val runnable = object : Runnable {
@@ -284,7 +335,7 @@ class GameBoosterOverlayService : Service() {
                 if (i >= steps) return
                 i++
                 val t = i.toFloat() / steps
-                params.x = (-panelW + panelW * t).toInt()
+                params.x = (-panelW + panelW * t).toInt()  // -panelW -> 0
                 try { wm.updateViewLayout(view, params) } catch (_: Throwable) { }
                 if (i < steps) handler.postDelayed(this, 16)
             }
@@ -304,6 +355,7 @@ class GameBoosterOverlayService : Service() {
 
         stopFreqPolling()
 
+        // Animate out
         if (left != null && lParams != null) {
             var i = 0
             val steps = 12
@@ -341,6 +393,7 @@ class GameBoosterOverlayService : Service() {
             handler.post(runnable)
         }
 
+        // Remove close zone
         closeZoneView?.let { v -> try { wm.removeView(v) } catch (_: Throwable) { } }
         closeZoneView = null
         closeZoneParams = null
@@ -351,6 +404,7 @@ class GameBoosterOverlayService : Service() {
         rightParams = null
         panelOpen = false
 
+        // Show ball again
         handler.postDelayed({
             ballView?.visibility = View.VISIBLE
             ballParams?.let { p ->
@@ -360,13 +414,17 @@ class GameBoosterOverlayService : Service() {
         }, 220)
     }
 
+    // ---------- Panel builders ----------
+
     private fun buildLeftPanel(w: Int, h: Int): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(0xE6080808.toInt())
             setPadding(dp(12), dp(16), dp(12), dp(16))
         }
+        // Title
         root.addView(makeTitle("CPU"))
+        // CPU gauge text
         val cpuText = TextView(this).apply {
             text = "N/A"
             setTextColor(0xFFFFFFFF.toInt())
@@ -374,6 +432,7 @@ class GameBoosterOverlayService : Service() {
         }
         root.addView(cpuText)
         cpuText.tag = TAG_CPU
+        // Volume
         root.addView(makeLabel("Volume"))
         val volSeek = SeekBar(this)
         val am = getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
@@ -389,6 +448,7 @@ class GameBoosterOverlayService : Service() {
             override fun onStopTrackingTouch(sb: SeekBar?) {}
         })
         root.addView(volSeek)
+        // Store refs
         root.tag = cpuText
         return root
     }
@@ -407,6 +467,7 @@ class GameBoosterOverlayService : Service() {
         }
         root.addView(gpuText)
         gpuText.tag = TAG_GPU
+        // Brightness
         root.addView(makeLabel("Brightness"))
         val brightSeek = SeekBar(this)
         brightSeek.max = 255
@@ -417,6 +478,7 @@ class GameBoosterOverlayService : Service() {
                     if (Settings.System.canWrite(this@GameBoosterOverlayService)) {
                         Settings.System.putInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, progress.coerceIn(1, 255))
                     } else {
+                        // Open settings
                         try { startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Throwable) { }
                     }
                 }
@@ -447,6 +509,8 @@ class GameBoosterOverlayService : Service() {
         setTextColor(0xFFBFC3C8.toInt())
         textSize = 12f
     }
+
+    // ---------- Freq polling ----------
 
     private fun startFreqPolling(left: View, right: View) {
         freqJob?.cancel()
@@ -479,6 +543,8 @@ class GameBoosterOverlayService : Service() {
         return null
     }
 
+    // ---------- Freq reading ----------
+
     private fun readCpuFreq(): String {
         return try {
             var maxKhz = 0L
@@ -489,6 +555,7 @@ class GameBoosterOverlayService : Service() {
                 if (v != null && v > maxKhz) maxKhz = v
             }
             if (maxKhz <= 0) {
+                // fallback: try cpu0
                 val out = runSh("cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null")
                 val v = out.trim().toLongOrNull()
                 if (v != null && v > 0) formatFreq(v * 1000) else "N/A"
@@ -514,6 +581,7 @@ class GameBoosterOverlayService : Service() {
                 val v = out.trim().toLongOrNull()
                 if (v != null && v > found) found = v
             }
+            // Try mali via glob by listing devfreq dirs
             if (found <= 0) {
                 val dirs = runSh("ls /sys/class/devfreq/ 2>/dev/null")
                 for (d in dirs.lines()) {
@@ -538,6 +606,8 @@ class GameBoosterOverlayService : Service() {
         }
     }
 
+    // ---------- Shizuku process helper ----------
+
     private fun runSh(cmd: String): String {
         return try {
             if (ShizukuManager.isReady()) {
@@ -546,6 +616,7 @@ class GameBoosterOverlayService : Service() {
                 p.waitFor()
                 out
             } else {
+                // Try direct
                 val p = Runtime.getRuntime().exec(arrayOf("sh", "-c", cmd))
                 val out = p.inputStream.bufferedReader().readText()
                 p.waitFor()
@@ -556,17 +627,22 @@ class GameBoosterOverlayService : Service() {
         }
     }
 
+    // ---------- Foreground watcher ----------
+
     private fun startForegroundWatcher() {
         scope.launch {
             while (isActive) {
                 delay(2000)
                 val tp = targetPackage ?: break
+                // If AXONIX is foreground, stop
                 val fg = currentForegroundPackage()
                 if (fg == packageName) {
                     stopSelf()
                     break
                 }
+                // If target game no longer foreground and something else (not null), stop
                 if (fg != null && fg != tp && fg != packageName) {
+                    // allow brief switches; stop after? Stop immediately for safety
                     stopSelf()
                     break
                 }
@@ -584,6 +660,8 @@ class GameBoosterOverlayService : Service() {
             null
         }
     }
+
+    // ---------- Cleanup ----------
 
     private fun removeAllViews() {
         val wm = windowManager ?: return
@@ -642,10 +720,12 @@ class GameBoosterOverlayService : Service() {
     }
 }
 
+// Shizuku process helper object
 object ShizukuProcess {
     fun run(cmd: Array<String>): Process {
         return try {
             if (ShizukuManager.isReady()) {
+                // Use reflection to call Shizuku.newProcess
                 val cls = Class.forName("rikka.shizuku.Shizuku")
                 val m = cls.getMethod("newProcess", Array<String>::class.java, Array<String>::class.java, java.io.File::class.java)
                 m.invoke(null, cmd, null, null) as Process
