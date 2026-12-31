@@ -128,6 +128,14 @@ fun SettingsScreen(
                         }
                     },
                 )
+                Spacer(Modifier.height(8.dp))
+                PermissionRow(
+                    title = "Modify System Settings",
+                    description = "Allows AXONIX to change supported system display settings when a game tool needs them.",
+                    granted = state.writeSettingsGranted,
+                    actionLabel = if (state.writeSettingsGranted) "Manage" else "Grant Permission",
+                    onAction = viewModel::openWriteSettingsSettings,
+                )
             }
             Column(
                 modifier = Modifier.weight(1f),

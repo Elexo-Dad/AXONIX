@@ -83,6 +83,13 @@ fun PermissionOnboardingScreen(
             },
         ),
         PermissionOnboardingItem(
+            title = "Modify System Settings",
+            description = "Allows AXONIX to change supported system display settings, for example screen brightness.",
+            granted = state.writeSettingsGranted,
+            optional = true,
+            onGrant = viewModel::openWriteSettingsSettings,
+        ),
+        PermissionOnboardingItem(
             title = "Shizuku",
             description = "Optional helper service. AXONIX checks its real connection status; the game library does not need it.",
             granted = state.shizukuConnected,
