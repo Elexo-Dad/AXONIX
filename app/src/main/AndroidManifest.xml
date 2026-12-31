@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Overlay permission for future in-game overlays (crosshair, FPS meter). -->
+    <!-- Overlay permission for the in-game floating ball and feature panel. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Usage access is granted only by the user in system settings. -->
     <uses-permission
@@ -13,7 +13,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <!-- Notification permission for Android 13 and newer. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Write system settings for brightness control. -->
+    <!-- Fourth permission: Modify System Settings (special app access). -->
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:ignore="ProtectedPermissions" />
 
     <!-- Package visibility: only launcher apps are visible on Android 11+. -->
@@ -36,6 +36,7 @@
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="sensorLandscape"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -59,7 +60,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="AXONIX floating game booster overlay shown over a launched game" />
+                android:value="AXONIX floating ball and feature panel overlay shown over a launched game" />
         </service>
 
         <provider

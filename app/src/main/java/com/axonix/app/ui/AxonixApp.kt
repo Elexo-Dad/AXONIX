@@ -51,7 +51,11 @@ enum class AxonixScreen {
 }
 
 @Composable
-fun AxonixApp() {
+fun AxonixApp(
+    requestedFeatureKey: String? = null,
+    requestedFeatureId: Long = 0L,
+    onFeatureRequestHandled: () -> Unit = {},
+) {
     val viewModel: AxonixViewModel = viewModel()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -92,6 +96,15 @@ fun AxonixApp() {
         if (screenName != AxonixScreen.FEATURE.name) {
             previousName = screenName
             screenName = AxonixScreen.FEATURE.name
+        }
+    }
+
+    // A tool picked from the in-game overlay opens its existing AXONIX tool destination.
+    LaunchedEffect(requestedFeatureId, requestedFeatureKey) {
+        val feature = ToolFeature.fromKey(requestedFeatureKey)
+        if (feature != null) {
+            openFeature(feature)
+            onFeatureRequestHandled()
         }
     }
 

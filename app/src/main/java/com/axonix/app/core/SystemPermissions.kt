@@ -51,6 +51,19 @@ object SystemPermissions {
             PackageManager.PERMISSION_GRANTED
     }
 
+    /** True only when the user granted "Modify System Settings" (WRITE_SETTINGS) to AXONIX. */
+    fun hasWriteSettingsPermission(context: Context): Boolean = try {
+        Settings.System.canWrite(context)
+    } catch (_: Throwable) {
+        false
+    }
+
+    fun openWriteSettings(context: Context): Boolean {
+        val packageUri = Uri.parse("package:${context.packageName}")
+        return startSettings(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, packageUri)) ||
+            startSettings(context, Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS))
+    }
+
     fun openOverlaySettings(context: Context): Boolean {
         val packageUri = Uri.parse("package:${context.packageName}")
         return startSettings(context, Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, packageUri)) ||
